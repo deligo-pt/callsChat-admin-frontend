@@ -2,6 +2,7 @@ import { Clock, MessageSquare, PhoneCall, type LucideIcon } from 'lucide-react'
 import type { CSSProperties } from 'react'
 
 import { Skeleton } from '@/components/ui/skeleton'
+import { cn } from '@/lib/cn'
 import { formatCount } from '@/lib/format'
 import type { DashboardSnapshot } from '@/types/dashboard'
 
@@ -81,6 +82,15 @@ export function AllTimeCard({
   )
 }
 
+const TILE_BG: Record<Tone, string> = {
+  primary: 'bg-primary-soft/65',
+  accent: 'bg-info-soft/70',
+  success: 'bg-success-soft/65',
+  warning: 'bg-warning-soft/65',
+  danger: 'bg-danger-soft/65',
+  locked: 'bg-locked-soft/65',
+}
+
 function Total({
   icon,
   tone,
@@ -97,8 +107,13 @@ function Total({
   note?: string | undefined
 }) {
   return (
-    <li className="flex min-w-0 items-center gap-3 rounded-lg bg-surface-sunken p-4 sm:flex-col sm:items-start sm:justify-between">
-      <IconBadge icon={icon} tone={tone} className="size-10 bg-card" />
+    <li
+      className={cn(
+        'flex min-w-0 items-center gap-3 rounded-xl p-4 sm:flex-col sm:items-start sm:justify-between',
+        TILE_BG[tone],
+      )}
+    >
+      <IconBadge icon={icon} tone={tone} className="size-9 bg-card shadow-xs" />
       <div className="min-w-0">
         <p className="truncate text-caption text-foreground-muted">{label}</p>
         <div>

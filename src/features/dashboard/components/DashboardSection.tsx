@@ -43,14 +43,14 @@ export function DashboardSection({
       aria-labelledby={headingId}
       aria-busy={loading || undefined}
       className={cn(
-        'flex min-w-0 flex-col rounded-xl border border-border bg-card p-5 shadow-sm',
+        'flex min-w-0 flex-col rounded-xl border border-border bg-card p-4 shadow-sm',
         className,
       )}
       style={style}
     >
-      <header className="mb-4 flex flex-wrap items-start justify-between gap-3">
+      <header className="mb-3 flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <h2 id={headingId} className="text-h3 text-foreground">
+          <h2 id={headingId} className="text-h4 font-semibold text-foreground">
             {title}
           </h2>
           {description ? (

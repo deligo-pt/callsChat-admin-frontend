@@ -40,12 +40,12 @@ export function IconBadge({
 }: {
   icon: LucideIcon
   tone: Tone
-  className?: string
+  className?: string | undefined
 }) {
   return (
     <span
       className={cn(
-        'flex size-11 shrink-0 items-center justify-center rounded-full',
+        'flex size-10 shrink-0 items-center justify-center rounded-xl',
         BADGE[tone],
         className,
       )}
@@ -99,12 +99,36 @@ export function DeltaChip({
   )
 }
 
+const SOLID_CARD: Record<Tone, string> = {
+  primary:
+    'border-transparent bg-gradient-to-br from-primary-500 to-primary-700 text-white',
+  accent:
+    'border-transparent bg-gradient-to-br from-accent-500 to-accent-700 text-white',
+  success:
+    'border-transparent bg-gradient-to-br from-green-500 to-green-700 text-white',
+  warning:
+    'border-transparent bg-gradient-to-br from-orange-500 to-orange-600 text-white',
+  danger: 'border-transparent bg-gradient-to-br from-red-500 to-red-700 text-white',
+  locked:
+    'border-transparent bg-gradient-to-br from-violet-500 to-violet-700 text-white',
+}
+
+const SOFT_CARD: Record<Tone, string> = {
+  primary: 'border-primary/20 bg-primary-soft/65',
+  accent: 'border-info/25 bg-info-soft/70',
+  success: 'border-success/25 bg-success-soft/70',
+  warning: 'border-warning/25 bg-warning-soft/70',
+  danger: 'border-danger/20 bg-danger-soft/65',
+  locked: 'border-locked/25 bg-locked-soft/70',
+}
+
 export function StatCard({
   label,
   value,
   format = formatCount,
   icon,
   tone = 'primary',
+  variant = 'default',
   footer,
   link,
   attention = false,
@@ -118,6 +142,7 @@ export function StatCard({
   format?: (value: number) => string
   icon: LucideIcon
   tone?: Tone
+  variant?: 'default' | 'solid' | 'soft'
   /** A change chip or a short note under the number. */
   footer?: ReactNode
   link?: { to: string; label: string } | undefined
@@ -128,61 +153,113 @@ export function StatCard({
   className?: string | undefined
   style?: CSSProperties | undefined
 }) {
+  const isSolid = variant === 'solid'
+  const effectiveTone = attention ? 'warning' : tone
+
   return (
     <article
       aria-label={label}
       className={cn(
-        'group relative flex min-w-0 flex-col gap-3 overflow-hidden rounded-xl border bg-card p-5 shadow-sm transition-shadow hover:shadow-md',
-        attention ? 'border-warning/50' : 'border-border',
+        'group relative flex min-w-0 flex-col justify-between gap-4 overflow-hidden rounded-xl border p-4 shadow-sm transition-all',
+        variant === 'default' && 'border-border bg-card hover:bg-surface-muted/30',
+        variant === 'soft' && SOFT_CARD[effectiveTone],
+        isSolid && SOLID_CARD[effectiveTone],
+        attention && !isSolid && 'border-warning/50',
         className,
       )}
       style={style}
     >
-      {attention ? (
-        /* The card clips to its rounded corners, so this strip follows the curve. */
-        <span className="absolute inset-x-0 top-0 h-1 bg-warning" aria-hidden="true" />
+      {isSolid ? (
+        <span
+          className="pointer-events-none absolute -right-5 -bottom-5 size-24 rounded-full bg-white/10"
+          aria-hidden="true"
+        />
       ) : null}
-      <div className="flex items-start justify-between gap-3">
-        <p className="text-body font-medium text-foreground-muted">{label}</p>
-        <IconBadge icon={icon} tone={attention ? 'warning' : tone} />
+      {attention && !isSolid ? (
+        <span
+          className="absolute inset-x-0 top-0 h-0.5 bg-warning"
+          aria-hidden="true"
+        />
+      ) : null}
+
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0 space-y-1.5">
+          <p
+            className={cn(
+              'truncate text-body font-medium',
+              isSolid ? 'text-white/90' : 'text-foreground-muted',
+            )}
+          >
+            {label}
+          </p>
+          {unavailable ? (
+            <p
+              className={cn(
+                'text-3xl leading-none font-bold',
+                isSolid ? 'text-white/80' : 'text-foreground-muted',
+              )}
+              aria-hidden="true"
+            >
+              —
+            </p>
+          ) : loading || value === undefined ? (
+            <Skeleton className={cn('h-9 w-24', isSolid && 'bg-white/20')} />
+          ) : (
+            <CountUp
+              value={value}
+              format={format}
+              className={cn(
+                'block text-4xl leading-none font-bold tracking-tight',
+                isSolid ? 'text-white' : 'text-foreground',
+              )}
+            />
+          )}
+        </div>
+        <IconBadge
+          icon={icon}
+          tone={effectiveTone}
+          className={isSolid ? 'rounded-full bg-white/20 text-white' : undefined}
+        />
       </div>
 
-      {unavailable ? (
-        <div>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {unavailable ? (
           <p
-            className="text-3xl leading-none font-semibold text-foreground-muted"
-            aria-hidden="true"
+            className={cn(
+              'text-caption',
+              isSolid ? 'text-white/80' : 'text-foreground-muted',
+            )}
           >
-            —
+            Not available
           </p>
-          <p className="mt-2 text-caption text-foreground-muted">
-            Not available right now
-          </p>
-        </div>
-      ) : loading || value === undefined ? (
-        <div className="space-y-2" aria-hidden="true">
-          <Skeleton className="h-9 w-24" />
-          <Skeleton className="h-4 w-32" />
-        </div>
-      ) : (
-        <>
-          <CountUp
-            value={value}
-            format={format}
-            className="text-3xl leading-none font-semibold tracking-tight text-foreground"
-          />
-          {footer ? <div className="min-h-5">{footer}</div> : null}
-        </>
-      )}
+        ) : loading || value === undefined ? (
+          <Skeleton className={cn('h-4 w-24', isSolid && 'bg-white/20')} />
+        ) : footer ? (
+          <div
+            className={cn(
+              'min-w-0',
+              isSolid &&
+                '[&_*]:text-white/90 [&_span>span:first-child]:bg-white/20 [&_span>span:first-child]:text-white',
+            )}
+          >
+            {footer}
+          </div>
+        ) : (
+          <span />
+        )}
 
-      {link && !loading && !unavailable ? (
-        <Link
-          to={link.to}
-          className="mt-auto inline-flex items-center gap-1 self-start rounded-sm text-caption font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-        >
-          {link.label} <ArrowRight className="size-3.5" aria-hidden="true" />
-        </Link>
-      ) : null}
+        {link && !loading && !unavailable ? (
+          <Link
+            to={link.to}
+            className={cn(
+              'inline-flex items-center gap-1 rounded-sm text-caption font-medium hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+              isSolid ? 'text-white/95' : 'text-primary',
+            )}
+          >
+            {link.label} <ArrowRight className="size-3" aria-hidden="true" />
+          </Link>
+        ) : null}
+      </div>
     </article>
   )
 }

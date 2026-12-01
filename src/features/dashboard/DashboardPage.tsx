@@ -21,23 +21,14 @@ import { LiveNowCard } from './components/LiveNowCard'
 import { LiveStatus } from './components/LiveStatus'
 import { slideIn } from './components/motion'
 import { NeedsAttentionCard } from './components/NeedsAttentionCard'
+import { QuickActionsCard } from './components/QuickActionsCard'
+import { RecentWithdrawalsCard } from './components/RecentWithdrawalsCard'
 import { DeltaChip, StatCard } from './components/StatCard'
 import { useDashboardSnapshot, useRateLimitToast } from './useDashboard'
 
 /**
  * The dashboard (plan.md §3). **Real figures only** — every number comes from
  * an endpoint; a section with no source says so instead of guessing.
- *
- * Top to bottom: header and KPI row (DB1); the activity chart beside Live now
- * (DB2, DB3); who the users are, and the queues waiting on staff (DB4); then
- * all-time totals and the economy (DB4).
- *
- * The route needs `analytics.view` (D2), which a Moderator does not hold.
- *
- * States (DB5): a 403 on the snapshot replaces the page with the standard
- * no-access screen (the API disagrees with the panel's role map, plan.md O4);
- * a 429 shows one toast and slows polling; any other failure keeps the layout,
- * with one banner holding Retry and the cards it feeds saying "Not available".
  */
 export function DashboardPage() {
   const client = useQueryClient()
@@ -45,11 +36,11 @@ export function DashboardPage() {
   const canSeeUsers = useCan(PERMISSIONS.usersView)
   const canSeeLive = useCan(PERMISSIONS.liveView)
   const canSeeEconomy = useCan(PERMISSIONS.configurationView)
+  const canSeeWithdrawals = useCan(PERMISSIONS.withdrawalsView)
   const hasQueues = useHasAttentionRows()
 
   const kpis = snapshot.data?.kpis
   const loading = snapshot.isPending
-  /* Only a failure with nothing to show blanks the cards; a failed poll keeps the last numbers. */
   const failedOutright = snapshot.isError && !snapshot.data
   const problem = failedOutright
     ? describeProblem(snapshot.error, 'the dashboard figures')
@@ -75,11 +66,10 @@ export function DashboardPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         title="Dashboard"
-        description="How the platform is doing right now. Live figures refresh every 30 seconds."
-        breadcrumbs={[{ label: 'Dashboard' }]}
+        description="Live platform overview, updated every 30 seconds."
         actions={
           <LiveStatus
             updatedAt={snapshot.dataUpdatedAt}
@@ -98,159 +88,166 @@ export function DashboardPage() {
         />
       ) : null}
 
-      <section aria-label="Key figures">
-        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {[
-            <StatCard
-              key="total"
-              label="Total users"
-              value={kpis?.totalUsers}
-              loading={loading}
-              unavailable={failedOutright}
-              icon={Users}
-              tone="primary"
-              footer={
-                kpis ? (
-                  <DeltaChip
-                    percent={kpis.totalUsersDeltaMonthPercent}
-                    period="this month"
-                  />
-                ) : null
-              }
-              link={canSeeUsers ? { to: ROUTES.users, label: 'Open users' } : undefined}
-            />,
-            <StatCard
-              key="active"
-              label="Users online"
-              value={kpis?.activeNow}
-              loading={loading}
-              unavailable={failedOutright}
-              icon={Activity}
-              tone="success"
-              footer={
-                kpis ? (
-                  <DeltaChip
-                    percent={kpis.activeNowDeltaHourPercent}
-                    period="vs last hour"
-                  />
-                ) : null
-              }
-            />,
-            <StatCard
-              key="new"
-              label="New sign-ups today"
-              value={kpis?.newToday}
-              loading={loading}
-              unavailable={failedOutright}
-              icon={UserPlus}
-              tone="accent"
-              footer={
-                kpis ? (
-                  <span
-                    className={cn(
-                      'inline-flex rounded-full px-2 py-0.5 text-caption font-medium',
-                      kpis.newTodayOnTrack
-                        ? 'bg-success-soft text-success-foreground'
-                        : 'bg-warning-soft text-warning-foreground',
-                    )}
-                  >
-                    {kpis.newTodayOnTrack
-                      ? 'On track for today'
-                      : 'Behind the usual pace'}
-                  </span>
-                ) : null
-              }
-            />,
-            <StatCard
-              key="flagged"
-              label="Flagged accounts"
-              value={kpis?.flagged}
-              loading={loading}
-              unavailable={failedOutright}
-              icon={ShieldAlert}
-              tone="danger"
-              attention={kpis?.flaggedRequiresAttention ?? false}
-              footer={
-                kpis ? (
-                  <span className="text-caption text-foreground-muted">
-                    {kpis.flaggedRequiresAttention
-                      ? 'Not in good standing'
-                      : 'Nothing waiting'}
-                  </span>
-                ) : null
-              }
-              /*
-               * No link: the moderation screen is not built yet, and
-               * `ROUTES.moderation` has no page behind it.
-               */
-            />,
-          ].map((card, index) => {
-            const motion = slideIn(index)
-            return (
-              <li
-                key={card.key}
-                className={cn('flex min-w-0 [&>*]:w-full', motion.className)}
-                style={motion.style}
-              >
-                {card}
-              </li>
-            )
-          })}
-        </ul>
-      </section>
+      {/* Asymmetric 2-column Bento layout: zero empty row gaps */}
+      <div className="grid gap-4 lg:grid-cols-12 lg:items-start">
+        {/* Left main column (7 cols): Activity chart -> Status & Roles -> All time */}
+        <div className="grid gap-4 lg:col-span-7">
+          <ActivityCard {...slideIn(4)} />
 
-      {/* Chart and Live now side by side from 1280px; Live now stacks its blocks when narrow. */}
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <ActivityCard {...slideIn(4)} />
-        <LiveNowCard
-          telemetry={snapshot.data?.liveTelemetry}
-          loading={loading}
-          unavailable={failedOutright}
-          canSeeLive={canSeeLive}
-          {...slideIn(5)}
-        />
-      </div>
+          <div className="grid gap-4 md:grid-cols-2">
+            <StatusBreakdownCard
+              breakdowns={snapshot.data?.breakdowns}
+              totalUsers={kpis?.totalUsers}
+              loading={loading}
+              unavailable={failedOutright}
+              {...slideIn(5)}
+            />
+            <RolesBreakdownCard
+              breakdowns={snapshot.data?.breakdowns}
+              totalUsers={kpis?.totalUsers}
+              loading={loading}
+              unavailable={failedOutright}
+              {...slideIn(6)}
+            />
+          </div>
 
-      {/* Breakdowns and queues: 3 columns from 1280px, 2 from 768px. */}
-      <div className={cn('grid gap-6 md:grid-cols-2', hasQueues && 'xl:grid-cols-3')}>
-        <StatusBreakdownCard
-          breakdowns={snapshot.data?.breakdowns}
-          totalUsers={kpis?.totalUsers}
-          loading={loading}
-          unavailable={failedOutright}
-          {...slideIn(6)}
-        />
-        <RolesBreakdownCard
-          breakdowns={snapshot.data?.breakdowns}
-          totalUsers={kpis?.totalUsers}
-          loading={loading}
-          unavailable={failedOutright}
-          {...slideIn(7)}
-        />
-        {hasQueues ? (
-          <NeedsAttentionCard
-            snapshot={snapshot.data}
-            snapshotLoading={loading}
-            snapshotError={failedOutright ? snapshot.error : undefined}
-            className={cn(slideIn(8).className, 'md:col-span-2 xl:col-span-1')}
-            style={slideIn(8).style}
+          <AllTimeCard
+            totals={snapshot.data?.historicalTotals}
+            loading={loading}
+            unavailable={failedOutright}
+            {...slideIn(7)}
           />
-        ) : null}
-      </div>
 
-      <div
-        className={cn(
-          'grid gap-6',
-          canSeeEconomy && 'xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]',
-        )}
-      >
-        <AllTimeCard
-          totals={snapshot.data?.historicalTotals}
-          loading={loading}
-          unavailable={failedOutright}
-          {...slideIn(9)}
-        />
-        {canSeeEconomy ? <EconomyCard {...slideIn(10)} /> : null}
+          <QuickActionsCard {...slideIn(8)} />
+
+          {canSeeWithdrawals ? <RecentWithdrawalsCard {...slideIn(9)} /> : null}
+        </div>
+
+        {/* Right column (5 cols): 2x2 KPIs -> Live now -> Queues -> Economy */}
+        <div className="grid gap-4 lg:col-span-5">
+          <section aria-label="Key figures">
+            <ul className="grid gap-3 sm:grid-cols-2">
+              {[
+                <StatCard
+                  key="total"
+                  label="Total users"
+                  value={kpis?.totalUsers}
+                  loading={loading}
+                  unavailable={failedOutright}
+                  icon={Users}
+                  tone="primary"
+                  variant="solid"
+                  footer={
+                    kpis ? (
+                      <DeltaChip
+                        percent={kpis.totalUsersDeltaMonthPercent}
+                        period="this month"
+                      />
+                    ) : null
+                  }
+                  link={
+                    canSeeUsers ? { to: ROUTES.users, label: 'Open users' } : undefined
+                  }
+                />,
+                <StatCard
+                  key="active"
+                  label="Users online"
+                  value={kpis?.activeNow}
+                  loading={loading}
+                  unavailable={failedOutright}
+                  icon={Activity}
+                  tone="success"
+                  variant="solid"
+                  footer={
+                    kpis ? (
+                      <DeltaChip
+                        percent={kpis.activeNowDeltaHourPercent}
+                        period="vs last hour"
+                      />
+                    ) : null
+                  }
+                />,
+                <StatCard
+                  key="new"
+                  label="New sign-ups today"
+                  value={kpis?.newToday}
+                  loading={loading}
+                  unavailable={failedOutright}
+                  icon={UserPlus}
+                  tone="accent"
+                  variant="soft"
+                  footer={
+                    kpis ? (
+                      <span
+                        className={cn(
+                          'inline-flex rounded-full px-2 py-0.5 text-caption font-medium',
+                          kpis.newTodayOnTrack
+                            ? 'bg-success-soft text-success-foreground'
+                            : 'bg-warning-soft text-warning-foreground',
+                        )}
+                      >
+                        {kpis.newTodayOnTrack
+                          ? 'On track for today'
+                          : 'Behind the usual pace'}
+                      </span>
+                    ) : null
+                  }
+                />,
+                <StatCard
+                  key="flagged"
+                  label="Flagged accounts"
+                  value={kpis?.flagged}
+                  loading={loading}
+                  unavailable={failedOutright}
+                  icon={ShieldAlert}
+                  tone="danger"
+                  variant="soft"
+                  attention={kpis?.flaggedRequiresAttention ?? false}
+                  footer={
+                    kpis ? (
+                      <span className="text-caption text-foreground-muted">
+                        {kpis.flaggedRequiresAttention
+                          ? 'Not in good standing'
+                          : 'Nothing waiting'}
+                      </span>
+                    ) : null
+                  }
+                />,
+              ].map((card, index) => {
+                const motion = slideIn(index)
+                return (
+                  <li
+                    key={card.key}
+                    className={cn('flex min-w-0 [&>*]:w-full', motion.className)}
+                    style={motion.style}
+                  >
+                    {card}
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
+
+          <LiveNowCard
+            telemetry={snapshot.data?.liveTelemetry}
+            loading={loading}
+            unavailable={failedOutright}
+            canSeeLive={canSeeLive}
+            {...slideIn(8)}
+          />
+
+          {hasQueues ? (
+            <NeedsAttentionCard
+              snapshot={snapshot.data}
+              snapshotLoading={loading}
+              snapshotError={failedOutright ? snapshot.error : undefined}
+              className={slideIn(9).className}
+              style={slideIn(9).style}
+            />
+          ) : null}
+
+          {canSeeEconomy ? <EconomyCard {...slideIn(10)} /> : null}
+        </div>
       </div>
     </div>
   )

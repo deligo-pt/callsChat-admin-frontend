@@ -1,6 +1,8 @@
 import type { CSSProperties } from 'react'
+import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts'
 
 import { Skeleton } from '@/components/ui/skeleton'
+import { cn } from '@/lib/cn'
 import { formatCount } from '@/lib/format'
 import type { DashboardSnapshot } from '@/types/dashboard'
 
@@ -85,6 +87,97 @@ interface CardProps {
   style?: CSSProperties | undefined
 }
 
+const TONE_HEX: Record<BarTone, string> = {
+  primary: '#2563eb',
+  accent: '#38bdf8',
+  success: '#00b363',
+  warning: '#fc8c00',
+  danger: '#fe4b18',
+  locked: '#c05dd6',
+  neutral: '#91949d',
+}
+
+const TONE_DOT: Record<BarTone, string> = {
+  primary: 'bg-primary',
+  accent: 'bg-accent',
+  success: 'bg-success',
+  warning: 'bg-warning',
+  danger: 'bg-danger',
+  locked: 'bg-locked',
+  neutral: 'bg-neutral',
+}
+
+function StatusDonut({ rows, total }: { rows: Row[]; total: number }) {
+  const allRows = withGap(rows, total, 'Banned or not listed')
+  const chartData = allRows.filter((r) => r.count > 0)
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="relative mx-auto h-40 w-full max-w-[200px]">
+        <ResponsiveContainer width="100%" height="100%">
+          <PieChart>
+            <Pie
+              data={chartData}
+              dataKey="count"
+              nameKey="label"
+              cx="50%"
+              cy="50%"
+              innerRadius={44}
+              outerRadius={68}
+              paddingAngle={3}
+              strokeWidth={0}
+            >
+              {chartData.map((entry) => (
+                <Cell key={entry.label} fill={TONE_HEX[entry.tone]} />
+              ))}
+            </Pie>
+            <Tooltip
+              formatter={(value) => [formatCount(Number(value ?? 0)), 'Accounts']}
+              contentStyle={{
+                borderRadius: '0.5rem',
+                border: '1px solid var(--color-border)',
+                backgroundColor: 'var(--color-popover)',
+                color: 'var(--color-popover-foreground)',
+                fontSize: '0.75rem',
+              }}
+            />
+          </PieChart>
+        </ResponsiveContainer>
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+          <span className="tabular text-h4 font-semibold text-foreground">
+            {formatCount(total)}
+          </span>
+          <span className="text-[11px] text-foreground-muted">Total</span>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-x-4 gap-y-2">
+        {allRows.map((r) => {
+          const pct = total > 0 ? Math.round((r.count / total) * 100) : 0
+          return (
+            <div
+              key={r.label}
+              className="flex items-center justify-between gap-2 text-caption"
+            >
+              <span className="flex min-w-0 items-center gap-1.5">
+                <span
+                  className={cn('size-2.5 shrink-0 rounded-full', TONE_DOT[r.tone])}
+                  aria-hidden="true"
+                />
+                <span className="truncate text-foreground-muted">{r.label}</span>
+              </span>
+              <span className="shrink-0 tabular font-medium text-foreground">
+                {formatCount(r.count)}{' '}
+                <span className="text-foreground-muted">({pct}%)</span>
+              </span>
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 export function StatusBreakdownCard({
   breakdowns,
   totalUsers,
@@ -106,13 +199,12 @@ export function StatusBreakdownCard({
       style={style}
     >
       {ready ? (
-        <Rows
-          gapLabel="Banned or not listed"
+        <StatusDonut
           total={totalUsers}
           rows={[
             { label: 'Active', count: breakdowns.status.active, tone: 'success' },
             {
-              label: 'Waiting for verification',
+              label: 'Pending',
               count: breakdowns.status.pendingVerification,
               tone: 'warning',
             },
