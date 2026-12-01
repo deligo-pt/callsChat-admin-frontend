@@ -1,4 +1,10 @@
-import { AlertTriangle, Info } from 'lucide-react'
+import {
+  Activity,
+  AlertTriangle,
+  Info,
+  ShieldCheck,
+  type LucideIcon,
+} from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
@@ -10,6 +16,7 @@ import { Button } from '@/components/ui/button'
 import { FormField } from '@/components/form'
 import { fieldAria } from '@/components/form/fieldAria'
 import { Input } from '@/components/ui/input'
+import { cn } from '@/lib/cn'
 import { useUnsavedChangesGuard } from '@/lib/hooks/useUnsavedChangesGuard'
 import {
   RATE_LIMIT_FIELDS,
@@ -42,11 +49,21 @@ import { needsLockoutConfirm, summary, warnings } from './guards'
  * ⚠️ The route answers with only the eight fields; `useRateLimitMutation`
  * merges them into the shared record rather than replacing it.
  */
+const RATE_LIMIT_SECTIONS: readonly {
+  id: RateLimitGroup
+  label: string
+  icon: LucideIcon
+}[] = [
+  { id: 'otp', label: 'OTP & SMS protection', icon: ShieldCheck },
+  { id: 'traffic', label: 'API traffic limits', icon: Activity },
+]
+
 export function RateLimitTab() {
   const { can } = useAuth()
   const canEdit = can(PERMISSIONS.configurationConfigure)
   const query = useSettingsQuery()
   const settings = query.data?.settings
+  const [activeSection, setActiveSection] = useState<RateLimitGroup>('otp')
 
   /*
    * One guard for the page: `useBlocker` supports a single blocker per
@@ -102,42 +119,73 @@ export function RateLimitTab() {
         </p>
       ) : null}
 
-      {/*
-       * Two columns from `lg`, so both cards and both Save buttons fit one
-       * desktop screen. `items-start`: the OTP card carries a footnote, and
-       * stretching the other to match would leave a gap above its footer.
-       */}
-      <div className="grid items-start gap-6 lg:grid-cols-2">
-        <RateLimitCard
-          group="otp"
-          title="OTP & SMS protection"
-          description="Guards the SMS balance against fraud and stops codes being guessed."
-          current={current}
-          canEdit={canEdit}
-          updatedAt={settings.updatedAt}
-          updatedBy={settings.updatedBy}
-          onDirtyChange={onOtpDirty}
-          footnote={
-            <p className="flex items-start gap-2 text-caption text-foreground-muted">
-              <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-              <span>
-                Whitelisted Google Play reviewer numbers skip these limits, so app
-                review is never held up.
-              </span>
-            </p>
-          }
-        />
+      {/* shadcn-admin Settings sub-nav (left) + single active card (right) */}
+      <div className="flex flex-col gap-6 lg:flex-row lg:gap-8">
+        <aside className="lg:w-52 lg:shrink-0">
+          <nav
+            aria-label="Rate limiting sections"
+            className="flex gap-1 overflow-x-auto pb-1 lg:flex-col lg:space-y-1 lg:overflow-visible lg:pb-0"
+          >
+            {RATE_LIMIT_SECTIONS.map((section) => {
+              const Icon = section.icon
+              const isActive = activeSection === section.id
+              return (
+                <button
+                  key={section.id}
+                  type="button"
+                  onClick={() => setActiveSection(section.id)}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={cn(
+                    'inline-flex shrink-0 items-center gap-2 rounded-md px-3 py-2 text-left text-body font-medium transition-colors',
+                    isActive
+                      ? 'bg-surface-muted text-foreground'
+                      : 'text-foreground-muted hover:bg-surface-muted/60 hover:text-foreground',
+                  )}
+                >
+                  <Icon className="size-4 shrink-0" aria-hidden="true" />
+                  <span>{section.label}</span>
+                </button>
+              )
+            })}
+          </nav>
+        </aside>
 
-        <RateLimitCard
-          group="traffic"
-          title="API traffic limits"
-          description="Caps calls per IP address, with a stricter cap on sign-in."
-          current={current}
-          canEdit={canEdit}
-          updatedAt={settings.updatedAt}
-          updatedBy={settings.updatedBy}
-          onDirtyChange={onTrafficDirty}
-        />
+        <div className="min-w-0 flex-1">
+          {activeSection === 'otp' ? (
+            <RateLimitCard
+              group="otp"
+              title="OTP & SMS protection"
+              description="Guards the SMS balance against fraud and stops codes being guessed."
+              current={current}
+              canEdit={canEdit}
+              updatedAt={settings.updatedAt}
+              updatedBy={settings.updatedBy}
+              onDirtyChange={onOtpDirty}
+              footnote={
+                <p className="flex items-start gap-2 text-caption text-foreground-muted">
+                  <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                  <span>
+                    Whitelisted Google Play reviewer numbers skip these limits, so app
+                    review is never held up.
+                  </span>
+                </p>
+              }
+            />
+          ) : null}
+
+          {activeSection === 'traffic' ? (
+            <RateLimitCard
+              group="traffic"
+              title="API traffic limits"
+              description="Caps calls per IP address, with a stricter cap on sign-in."
+              current={current}
+              canEdit={canEdit}
+              updatedAt={settings.updatedAt}
+              updatedBy={settings.updatedBy}
+              onDirtyChange={onTrafficDirty}
+            />
+          ) : null}
+        </div>
       </div>
     </>
   )

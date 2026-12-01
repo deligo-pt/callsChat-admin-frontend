@@ -1,4 +1,13 @@
-import { AlertTriangle } from 'lucide-react'
+import {
+  AlertTriangle,
+  Flag,
+  KeyRound,
+  Rocket,
+  Scale,
+  Wrench,
+  type LucideIcon,
+} from 'lucide-react'
+import { useState } from 'react'
 
 import { PERMISSIONS } from '@/auth/permissions'
 import { useAuth } from '@/auth/useAuth'
@@ -207,18 +216,27 @@ function StatusLine({ config }: { config: BootstrapConfig }) {
   )
 }
 
+type BootstrapSectionId = 'maintenance' | 'release' | 'flags' | 'legal' | 'session'
+
+const BOOTSTRAP_SECTIONS: readonly {
+  id: BootstrapSectionId
+  label: string
+  icon: LucideIcon
+}[] = [
+  { id: 'maintenance', label: 'Maintenance', icon: Wrench },
+  { id: 'release', label: 'Release policy', icon: Rocket },
+  { id: 'flags', label: 'Feature flags', icon: Flag },
+  { id: 'legal', label: 'Platform & legal', icon: Scale },
+  { id: 'session', label: 'Session', icon: KeyRound },
+]
+
 export function BootstrapTab() {
   const { can } = useAuth()
-  /*
-   * Same gate as every other settings section. The API's own
-   * `SYSTEM_SETTINGS_EDIT` bridges to these two panel permissions — unverified
-   * (plan.md §2.6, §8 R5), because the only credential available bypasses
-   * module permissions entirely.
-   */
   const canEdit = can(PERMISSIONS.configurationConfigure)
   const { platform, setPlatform, platforms } = useBootstrapPlatform()
   const { appType, setAppType, appTypes } = useBootstrapAppType()
   const query = useBootstrapQuery(platform, appType)
+  const [activeSection, setActiveSection] = useState<BootstrapSectionId>('maintenance')
 
   if (query.isPending) return <LoadingState variant="form" />
 
@@ -283,29 +301,53 @@ export function BootstrapTab() {
        * Below `lg` it is one column in source order, which puts the urgent
        * cards first on a phone.
        */}
-      <div className="grid items-start gap-6 lg:grid-cols-2">
-        <div className="min-w-0 space-y-6">
-          <MaintenanceCard config={config} canEdit={canEdit} />
-          <ReleasePolicyCard config={config} canEdit={canEdit} />
-          <SessionCard config={config} canEdit={canEdit} />
-        </div>
+      {/* shadcn-admin Settings sub-nav (left) + single active card (right) */}
+      <div className="flex flex-col gap-6 lg:flex-row lg:gap-8">
+        <aside className="lg:w-52 lg:shrink-0">
+          <nav
+            aria-label="Bootstrap sections"
+            className="flex gap-1 overflow-x-auto pb-1 lg:flex-col lg:space-y-1 lg:overflow-visible lg:pb-0"
+          >
+            {BOOTSTRAP_SECTIONS.map((section) => {
+              const Icon = section.icon
+              const isActive = activeSection === section.id
+              return (
+                <button
+                  key={section.id}
+                  type="button"
+                  onClick={() => setActiveSection(section.id)}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={cn(
+                    'inline-flex shrink-0 items-center gap-2 rounded-md px-3 py-2 text-left text-body font-medium transition-colors',
+                    isActive
+                      ? 'bg-surface-muted text-foreground'
+                      : 'text-foreground-muted hover:bg-surface-muted/60 hover:text-foreground',
+                  )}
+                >
+                  <Icon className="size-4 shrink-0" aria-hidden="true" />
+                  <span>{section.label}</span>
+                </button>
+              )
+            })}
+          </nav>
+        </aside>
 
-        <div className="min-w-0 space-y-6">
-          {/*
-           * First in this column on purpose: it answers a question about the
-           * *other* column, so it sits level with the release policy it
-           * reports on.
-           *
-           * ⚠️ **Not sticky.** It was, briefly, so it would stay in view while
-           * the policy was edited — and it travelled down over the two cards
-           * below it in its own column, hiding the feature-flag warning and
-           * both of that card's buttons. A sticky element stays in flow and
-           * its later siblings scroll *behind* it, so the only way to make it
-           * safe would be a column with nothing beneath it. Being adjacent is
-           * worth less than not covering the controls underneath.
-           */}
-          <FeatureFlagsCard config={config} canEdit={canEdit} />
-          <LegalCard config={config} canEdit={canEdit} />
+        <div className="min-w-0 flex-1">
+          {activeSection === 'maintenance' ? (
+            <MaintenanceCard config={config} canEdit={canEdit} />
+          ) : null}
+          {activeSection === 'release' ? (
+            <ReleasePolicyCard config={config} canEdit={canEdit} />
+          ) : null}
+          {activeSection === 'flags' ? (
+            <FeatureFlagsCard config={config} canEdit={canEdit} />
+          ) : null}
+          {activeSection === 'legal' ? (
+            <LegalCard config={config} canEdit={canEdit} />
+          ) : null}
+          {activeSection === 'session' ? (
+            <SessionCard config={config} canEdit={canEdit} />
+          ) : null}
         </div>
       </div>
     </div>
