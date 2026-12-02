@@ -101,25 +101,32 @@ export function DeltaChip({
 
 const SOLID_CARD: Record<Tone, string> = {
   primary:
-    'border-transparent bg-gradient-to-br from-primary-500 to-primary-700 text-white',
+    'border-white/35 bg-gradient-to-br from-primary-500/90 to-primary-700/85 text-white shadow-[0_8px_24px_-4px_rgba(37,99,235,0.3)] ring-1 ring-inset ring-white/35 backdrop-blur-2xl backdrop-saturate-150',
   accent:
-    'border-transparent bg-gradient-to-br from-accent-500 to-accent-700 text-white',
+    'border-white/35 bg-gradient-to-br from-accent-500/90 to-accent-700/85 text-white shadow-[0_8px_24px_-4px_rgba(56,189,248,0.3)] ring-1 ring-inset ring-white/35 backdrop-blur-2xl backdrop-saturate-150',
   success:
-    'border-transparent bg-gradient-to-br from-green-500 to-green-700 text-white',
+    'border-white/35 bg-gradient-to-br from-green-500/90 to-green-700/85 text-white shadow-[0_8px_24px_-4px_rgba(0,179,99,0.3)] ring-1 ring-inset ring-white/35 backdrop-blur-2xl backdrop-saturate-150',
   warning:
-    'border-transparent bg-gradient-to-br from-orange-500 to-orange-600 text-white',
-  danger: 'border-transparent bg-gradient-to-br from-red-500 to-red-700 text-white',
+    'border-white/35 bg-gradient-to-br from-orange-500/90 to-orange-600/85 text-white shadow-[0_8px_24px_-4px_rgba(252,140,0,0.3)] ring-1 ring-inset ring-white/35 backdrop-blur-2xl backdrop-saturate-150',
+  danger:
+    'border-white/35 bg-gradient-to-br from-red-500/90 to-red-700/85 text-white shadow-[0_8px_24px_-4px_rgba(254,75,24,0.3)] ring-1 ring-inset ring-white/35 backdrop-blur-2xl backdrop-saturate-150',
   locked:
-    'border-transparent bg-gradient-to-br from-violet-500 to-violet-700 text-white',
+    'border-white/35 bg-gradient-to-br from-violet-500/90 to-violet-700/85 text-white shadow-[0_8px_24px_-4px_rgba(192,93,214,0.3)] ring-1 ring-inset ring-white/35 backdrop-blur-2xl backdrop-saturate-150',
 }
 
 const SOFT_CARD: Record<Tone, string> = {
-  primary: 'border-primary/20 bg-primary-soft/65',
-  accent: 'border-info/25 bg-info-soft/70',
-  success: 'border-success/25 bg-success-soft/70',
-  warning: 'border-warning/25 bg-warning-soft/70',
-  danger: 'border-danger/20 bg-danger-soft/65',
-  locked: 'border-locked/25 bg-locked-soft/70',
+  primary:
+    'border-white/85 bg-primary-soft/65 shadow-[0_4px_24px_-4px_rgba(15,23,42,0.06)] ring-1 ring-inset ring-white/80 backdrop-blur-2xl backdrop-saturate-150 dark:border-white/15 dark:bg-primary-soft/35 dark:ring-white/10',
+  accent:
+    'border-white/85 bg-info-soft/65 shadow-[0_4px_24px_-4px_rgba(15,23,42,0.06)] ring-1 ring-inset ring-white/80 backdrop-blur-2xl backdrop-saturate-150 dark:border-white/15 dark:bg-info-soft/35 dark:ring-white/10',
+  success:
+    'border-white/85 bg-success-soft/65 shadow-[0_4px_24px_-4px_rgba(15,23,42,0.06)] ring-1 ring-inset ring-white/80 backdrop-blur-2xl backdrop-saturate-150 dark:border-white/15 dark:bg-success-soft/35 dark:ring-white/10',
+  warning:
+    'border-white/85 bg-warning-soft/65 shadow-[0_4px_24px_-4px_rgba(15,23,42,0.06)] ring-1 ring-inset ring-white/80 backdrop-blur-2xl backdrop-saturate-150 dark:border-white/15 dark:bg-warning-soft/35 dark:ring-white/10',
+  danger:
+    'border-white/85 bg-danger-soft/65 shadow-[0_4px_24px_-4px_rgba(15,23,42,0.06)] ring-1 ring-inset ring-white/80 backdrop-blur-2xl backdrop-saturate-150 dark:border-white/15 dark:bg-danger-soft/35 dark:ring-white/10',
+  locked:
+    'border-white/85 bg-locked-soft/65 shadow-[0_4px_24px_-4px_rgba(15,23,42,0.06)] ring-1 ring-inset ring-white/80 backdrop-blur-2xl backdrop-saturate-150 dark:border-white/15 dark:bg-locked-soft/35 dark:ring-white/10',
 }
 
 export function StatCard({
@@ -161,7 +168,8 @@ export function StatCard({
       aria-label={label}
       className={cn(
         'group relative flex min-w-0 flex-col justify-between gap-4 overflow-hidden rounded-xl border p-4 shadow-sm transition-all',
-        variant === 'default' && 'border-border bg-card hover:bg-surface-muted/30',
+        variant === 'default' &&
+          'border-white/75 bg-white/45 shadow-[0_8px_32px_rgba(31,38,135,0.08)] ring-1 ring-white/60 backdrop-blur-xl backdrop-saturate-150 ring-inset hover:bg-white/60 dark:border-white/15 dark:bg-card/45 dark:ring-white/10',
         variant === 'soft' && SOFT_CARD[effectiveTone],
         isSolid && SOLID_CARD[effectiveTone],
         attention && !isSolid && 'border-warning/50',
