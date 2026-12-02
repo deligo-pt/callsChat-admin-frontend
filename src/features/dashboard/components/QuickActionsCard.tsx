@@ -5,6 +5,7 @@ import {
   Gem,
   Megaphone,
   Settings2,
+  Smartphone,
   Users,
   type LucideIcon,
 } from 'lucide-react'
@@ -61,6 +62,13 @@ const SHORTCUTS: readonly Shortcut[] = [
     icon: Megaphone,
     permission: PERMISSIONS.notificationsBroadcast,
     toneClass: 'bg-locked-soft/80 text-locked-foreground hover:bg-locked-soft',
+  },
+  {
+    label: 'App Releases',
+    to: ROUTES.appReleases,
+    icon: Smartphone,
+    permission: PERMISSIONS.releasesView,
+    toneClass: 'bg-primary-soft/75 text-primary-700 hover:bg-primary-soft',
   },
   {
     label: 'System settings',
