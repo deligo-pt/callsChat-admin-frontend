@@ -4,7 +4,6 @@ import { ROUTES } from '@/app/routes'
 import { visibleSettingsSections } from '@/app/settingsSections'
 import { useAuth } from '@/auth/useAuth'
 import { PageHeader } from '@/components/display'
-import { cn } from '@/lib/cn'
 
 /**
  * The System Settings shell.
@@ -48,15 +47,10 @@ export function SettingsPage() {
           current?.description ??
           'Configuration that applies to every CallsChat client — the mobile app, the web client, and this panel.'
         }
+        className="border-b border-border pb-5"
       />
 
-      {/*
-       * `form-column` (~720px, plan.md §6.2) matches AccountSecurityPage and
-       * StaffCreatePage — one column of cards, the right measure for forms.
-       * Sections holding a table opt out (`wide`), or their right-hand columns
-       * fall off the edge of the reading column.
-       */}
-      <div className={cn('space-y-6', !current?.wide && 'form-column')}>
+      <div className="w-full space-y-8">
         <Outlet />
       </div>
     </div>

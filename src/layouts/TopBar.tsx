@@ -1,6 +1,8 @@
-import { Bell, LogOut, Menu, ShieldCheck, User } from 'lucide-react'
+import { Bell, LogOut, ShieldCheck } from 'lucide-react'
 import { Link } from 'react-router'
 
+import { ROUTES } from '@/app/routes'
+import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -10,12 +12,16 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { ROUTES } from '@/app/routes'
-import { cn } from '@/lib/cn'
+import { Separator } from '@/components/ui/separator'
+import { SidebarTrigger } from '@/components/ui/sidebar'
 import { env } from '@/env'
+import { cn } from '@/lib/cn'
+
+import { CommandMenu } from './CommandMenu'
+import { ThemeSwitch } from './ThemeSwitch'
+import { getInitials } from './userInitials'
 
 export interface TopBarProps {
-  onOpenNav: () => void
   adminName: string
   adminRole: string
   onSignOut?: () => void
@@ -27,13 +33,11 @@ export interface TopBarProps {
 const ENV_BADGE: Readonly<Record<string, string>> = {
   local: 'bg-neutral-soft text-neutral-foreground',
   development: 'bg-info-soft text-info-foreground',
-  // Loud on staging so it is never mistaken for production (plan.md §1E).
   staging: 'bg-warning text-foreground',
   production: 'bg-danger-soft text-danger-foreground',
 }
 
 export function TopBar({
-  onOpenNav,
   adminName,
   adminRole,
   onSignOut,
@@ -41,45 +45,22 @@ export function TopBar({
   className,
 }: TopBarProps) {
   const label = env.VITE_ENV_LABEL
+  const initials = getInitials(adminName)
 
   return (
     <header
       className={cn(
-        // No longer sticky: the shell is a fixed frame and only <main> scrolls.
-        'z-50 flex h-topbar shrink-0 items-center gap-3 border-b border-border bg-surface px-4 lg:px-6',
+        'z-40 flex h-16 shrink-0 items-center gap-3 border-b border-border/60 bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/60 sm:gap-4 lg:px-6',
         className,
       )}
     >
-      {/* Left cluster — drawer trigger + brand below lg (no sidebar there),
-          then the environment badge as the bar's left anchor at every width. */}
-      <Button
-        variant="ghost"
-        size="icon"
-        onClick={onOpenNav}
-        aria-label="Open navigation"
-        className="lg:hidden"
-      >
-        <Menu />
-      </Button>
-
-      <span className="flex min-w-0 items-center gap-2 lg:hidden">
-        <img
-          src="/logo-mark.png"
-          alt=""
-          aria-hidden="true"
-          width={24}
-          height={24}
-          className="size-6 shrink-0 object-contain"
-        />
-        <span className="truncate text-h4">
-          CallsChat<span className="font-normal text-foreground-muted"> Admin</span>
-        </span>
-      </span>
+      <SidebarTrigger className="-ml-1" />
+      <Separator orientation="vertical" className="h-5" />
 
       {label !== 'production' ? (
         <span
           className={cn(
-            'hidden shrink-0 rounded-sm px-2 py-1 text-overline uppercase sm:inline-flex',
+            'hidden shrink-0 rounded-sm px-2 py-0.5 text-overline uppercase sm:inline-flex',
             ENV_BADGE[label] ?? ENV_BADGE['local'],
           )}
         >
@@ -87,21 +68,22 @@ export function TopBar({
         </span>
       ) : null}
 
-      {/*
-        Global search is not rendered: `GET /admin/search` returns 404 — there
-        is no cross-module search endpoint yet, and only Users exists to search
-        anyway. `GlobalSearch.tsx` and its mock handler are kept intact so this
-        is a one-line restore the day the endpoint ships. Per-module search is
-        live on the Users directory.
-      */}
       <div className="min-w-0 flex-1" />
 
       <div className="flex shrink-0 items-center gap-2">
-        <Button variant="ghost" size="icon" aria-label="Alerts" className="relative">
-          <Bell />
+        <CommandMenu />
+        <ThemeSwitch />
+
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Alerts"
+          className="relative rounded-full"
+        >
+          <Bell className="size-4" />
           {notificationCount > 0 ? (
             <span
-              className="absolute top-1 right-1 flex size-4 items-center justify-center rounded-full bg-danger text-overline text-foreground-inverse"
+              className="absolute top-0.5 right-0.5 flex size-4 items-center justify-center rounded-full bg-danger text-overline text-foreground-inverse"
               aria-label={`${notificationCount} unread alerts`}
             >
               {notificationCount > 9 ? '9+' : notificationCount}
@@ -109,18 +91,29 @@ export function TopBar({
           ) : null}
         </Button>
 
-        <DropdownMenu>
+        <DropdownMenu modal={false}>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" aria-label="Account menu">
-              <User />
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Account menu"
+              className="relative size-8 rounded-full"
+            >
+              <Avatar className="size-8">
+                <AvatarFallback className="text-caption font-medium">
+                  {initials}
+                </AvatarFallback>
+              </Avatar>
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-56">
-            <DropdownMenuLabel>
-              <span className="block truncate text-body-strong">{adminName}</span>
-              <span className="block text-caption text-foreground-muted">
-                {adminRole}
-              </span>
+          <DropdownMenuContent align="end" className="w-56" forceMount>
+            <DropdownMenuLabel className="font-normal">
+              <div className="flex flex-col space-y-1">
+                <span className="truncate text-body-strong">{adminName}</span>
+                <span className="truncate text-caption text-foreground-muted">
+                  {adminRole || 'Administrator'}
+                </span>
+              </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild>
@@ -128,6 +121,7 @@ export function TopBar({
                 <ShieldCheck /> Account &amp; security
               </Link>
             </DropdownMenuItem>
+            <DropdownMenuSeparator />
             <DropdownMenuItem {...(onSignOut ? { onSelect: onSignOut } : {})}>
               <LogOut /> Sign out
             </DropdownMenuItem>

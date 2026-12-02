@@ -137,8 +137,11 @@ export function AppReleasesPage() {
         }
       />
 
-      <p className="flex items-start gap-2 rounded-md border border-border bg-surface-muted px-3 py-2 text-caption text-foreground-muted">
-        <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+      <p className="flex items-start gap-2.5 rounded-xl border border-info/25 bg-info-soft/50 px-4 py-2.5 text-caption text-foreground-muted">
+        <Info
+          className="mt-0.5 size-4 shrink-0 text-info-foreground"
+          aria-hidden="true"
+        />
         <span>
           This page manages the APK files people download. The minimum and latest app
           version the apps check on start-up are set in{' '}
@@ -156,12 +159,26 @@ export function AppReleasesPage() {
         <ReleaseStats stats={stats.data} loading={stats.isPending} />
       )}
 
-      <section aria-labelledby="release-history-heading" className="space-y-3">
-        <h2 id="release-history-heading" className="text-h3 text-foreground">
-          Version history
-        </h2>
+      <section
+        aria-labelledby="release-history-heading"
+        className="space-y-4 rounded-xl border border-border bg-card p-4 shadow-sm"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2
+              id="release-history-heading"
+              className="text-h4 font-semibold text-foreground"
+            >
+              Version history
+            </h2>
+            <p className="text-caption text-foreground-muted">
+              Live build first, then newest build code. Builds are never deleted; a
+              broken one is disabled instead.
+            </p>
+          </div>
 
-        <AppSwitch value={params.app} onSelect={params.setApp} />
+          <AppSwitch value={params.app} onSelect={params.setApp} />
+        </div>
 
         <FilterBar
           applied={chips}
@@ -226,11 +243,6 @@ export function AppReleasesPage() {
             </Select>
           </div>
         </FilterBar>
-
-        <p className="text-caption text-foreground-muted">
-          Live build first, then newest build code. Builds are never deleted; a broken
-          one is disabled instead.
-        </p>
 
         <DataList<AppRelease>
           rows={rows}
@@ -365,7 +377,7 @@ function AppSwitch({
        * Business" is shortened to "Business" there, and keeps its full name
        * for assistive tech through `aria-label`.
        */
-      className="grid w-full grid-cols-3 rounded-md border border-border bg-surface-muted p-0.5 sm:inline-flex sm:w-auto"
+      className="grid w-full grid-cols-3 rounded-lg border border-border bg-surface-muted p-1 sm:inline-flex sm:w-auto"
     >
       {options.map((option) => {
         const selected = option === value
@@ -378,10 +390,10 @@ function AppSwitch({
             aria-label={full}
             onClick={() => onSelect(option)}
             className={cn(
-              'inline-flex touch-target min-w-0 items-center justify-center rounded-sm px-2 text-body font-medium whitespace-nowrap transition-colors sm:px-4',
+              'inline-flex touch-target min-w-0 items-center justify-center rounded-md px-3 py-1 text-caption font-medium whitespace-nowrap transition-colors sm:px-3.5',
               'outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
               selected
-                ? 'bg-primary text-primary-foreground shadow-xs'
+                ? 'bg-background text-foreground shadow-xs'
                 : 'text-foreground-muted hover:text-foreground',
             )}
           >
