@@ -140,6 +140,11 @@ const LiveStreamsPage = lazy(() =>
     default: m.LiveStreamsPage,
   })),
 )
+const AppReleasesPage = lazy(() =>
+  import('@/features/appReleases/AppReleasesPage').then((m) => ({
+    default: m.AppReleasesPage,
+  })),
+)
 const LegalPage = lazy(() =>
   import('@/features/legal/LegalPage').then((m) => ({ default: m.LegalPage })),
 )
@@ -544,6 +549,19 @@ const moduleRoutes: RouteObject[] = [
     element: (
       <RequirePermission permission={PERMISSIONS.liveView} resource="live streams">
         {suspended(<LiveRoomPage />)}
+      </RequirePermission>
+    ),
+  },
+
+  /*
+   * App Releases (plan.md AR0). `releases.view` — ADMIN and SUPER_ADMIN.
+   * Uploading, editing and promoting check `releases.manage` inside the page.
+   */
+  {
+    path: ROUTES.appReleases,
+    element: (
+      <RequirePermission permission={PERMISSIONS.releasesView} resource="app releases">
+        {suspended(<AppReleasesPage />)}
       </RequirePermission>
     ),
   },

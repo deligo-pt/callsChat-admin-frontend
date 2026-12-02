@@ -1,6 +1,7 @@
 import type { z } from 'zod'
 
 import { apiClient } from '@/api/client'
+import { uploadToStorage } from '@/api/storageUpload'
 import type { Pagination } from '@/types/common'
 import {
   bulkEmojiResultSchema,
@@ -335,94 +336,7 @@ export async function requestUploadUrl(
   return response.data
 }
 
-/**
- * Phase two: PUT the bytes **straight to storage**.
- *
- * ⚠️ **`apiClient` is deliberately not used, and must not be.** This request
- * does not go to our API: it goes to a pre-signed S3 URL that already carries
- * its own credentials in the query string. Sending our `Authorization` header
- * there would leak an admin bearer token to a storage host, and S3 rejects
- * requests whose signed headers do not match anyway.
- *
- * ⚠️ `XMLHttpRequest` rather than `fetch`, for the one reason that still
- * justifies it: upload progress. `fetch` has no request-progress event, and a
- * Lottie file large enough to need a direct-to-storage upload is large enough
- * that a silent bar is a broken one.
- */
-/** No upload progress for this long means the storage host isn't answering. */
-export const UPLOAD_STALL_MS = 30_000
-
-export function uploadToStorage(
-  uploadUrl: string,
-  file: File,
-  onProgress?: (percent: number) => void,
-  /**
-   * ⚠️ Passed explicitly because `file.type` can be empty for a `.json` file
-   * (G3). The PUT must carry the same type the `upload-url` request named, or
-   * storage serves the file back as `application/octet-stream`.
-   */
-  contentType: string = file.type,
-): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const request = new XMLHttpRequest()
-    request.open('PUT', uploadUrl, true)
-    request.setRequestHeader('Content-Type', contentType)
-
-    /*
-     * ⚠️ A storage host that never answers leaves an XHR open for minutes
-     * with the bar at 0% (measured 2026-11-02: media.callschat.com timed out
-     * on every port). Give up when nothing has moved for a while, and say so.
-     */
-    let stalled = false
-    let watchdog = setTimeout(stall, UPLOAD_STALL_MS)
-    function stall() {
-      stalled = true
-      request.abort()
-    }
-    function settle() {
-      clearTimeout(watchdog)
-    }
-
-    request.upload.onprogress = (event) => {
-      clearTimeout(watchdog)
-      watchdog = setTimeout(stall, UPLOAD_STALL_MS)
-      if (!onProgress || !event.lengthComputable) return
-      onProgress(Math.round((event.loaded / event.total) * 100))
-    }
-
-    request.onload = () => {
-      settle()
-      if (request.status >= 200 && request.status < 300) {
-        resolve()
-        return
-      }
-      /*
-       * ⚠️ The storage host answers XML, not our JSON envelope, so there is
-       * no `error.message` to surface. The status is all there is.
-       */
-      reject(new Error(`The file could not be uploaded (status ${request.status}).`))
-    }
-
-    request.onerror = () => {
-      settle()
-      reject(
-        new Error('The file could not be uploaded. The storage host did not respond.'),
-      )
-    }
-    request.onabort = () => {
-      settle()
-      reject(
-        new Error(
-          stalled
-            ? `The storage server did not respond for ${UPLOAD_STALL_MS / 1000} seconds, so the upload was stopped.`
-            : 'The upload was cancelled.',
-        ),
-      )
-    }
-
-    request.send(file)
-  })
-}
+export { UPLOAD_STALL_MS, uploadToStorage } from '@/api/storageUpload'
 
 /**
  * The whole two-phase upload: ask for a pre-signed PUT, then send the bytes

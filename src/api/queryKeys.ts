@@ -103,6 +103,16 @@ export const queryKeys = {
    */
   legal: domain('legal'),
 
+  /**
+   * App Releases (plan.md AR0). Every write invalidates `all`: a promote moves
+   * the LIVE badge between two rows and changes `stats`, and there is no
+   * single-release GET to refresh one row with. `stats` ignores the filters.
+   */
+  appReleases: {
+    ...domain('app-releases'),
+    stats: () => ['app-releases', 'stats'] as const,
+  },
+
   /** Admin dashboard (plan.md DB0). Read-only, so no list/detail split. */
   dashboard: {
     all: ['dashboard'] as const,

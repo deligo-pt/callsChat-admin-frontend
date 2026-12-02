@@ -124,6 +124,20 @@ export const PERMISSIONS = {
   legalEdit: 'legal.edit',
   legalPublish: 'legal.publish',
 
+  /**
+   * App Releases — `/admin/app-releases/*` (plan.md D2, AR0).
+   *
+   * The guide says the backend admits ADMIN, MODERATOR and SUPER_ADMIN on
+   * every route. The panel is deliberately narrower (plan.md O1, unconfirmed):
+   * - `releases.view` (the page, the table, test downloads): ADMIN and up;
+   * - `releases.manage` (upload, edit, disable, promote/rollback): SUPER_ADMIN
+   *   only, because a promote changes what every new user installs and a
+   *   release can never be deleted;
+   * - MODERATOR: none.
+   */
+  releasesView: 'releases.view',
+  releasesManage: 'releases.manage',
+
   auditLogsView: 'audit_logs.view',
 
   configurationView: 'configuration.view',
@@ -260,6 +274,8 @@ const ADMIN_PERMISSIONS: readonly Permission[] = [
   /* Drafts only; `legalPublish` stays Super Admin (plan.md D1). */
   PERMISSIONS.legalView,
   PERMISSIONS.legalEdit,
+  /* View only; `releasesManage` stays Super Admin (plan.md D2). */
+  PERMISSIONS.releasesView,
   PERMISSIONS.auditLogsView,
   PERMISSIONS.configurationView,
   /*

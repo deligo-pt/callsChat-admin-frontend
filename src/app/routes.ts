@@ -235,6 +235,11 @@ export const ROUTES = {
    */
   emojiPacks: '/emoji-packs',
   /**
+   * App Releases (plan.md D1, AR0) — the APK builds the landing page serves.
+   * Not the release *policy* (minimum/latest version), which is Bootstrap.
+   */
+  appReleases: '/app-releases',
+  /**
    * The gift catalog (plan.md §4, phase T0). **Moved to Platform 2026-11-01**,
    * beside emoji packs: both are staff-curated content pushed to every client.
    * Its old address redirects here, so G2–G6 links and bookmarks keep

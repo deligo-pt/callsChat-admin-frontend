@@ -1539,7 +1539,7 @@ async function openDashboard(page: Page, busy: boolean): Promise<void> {
   await expect(page.getByRole('region', { name: 'All time' })).toContainText(
     'Messages sent',
   )
-  await expect(page.getByText('Waiting for review')).toBeVisible()
+  await expect(page.getByText('Waiting for review').first()).toBeVisible()
   await settled(page)
 }
 
@@ -1726,6 +1726,71 @@ test('the lockout confirmation is legible, since it can lock admins out', async 
     .click()
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByText('Tighten API traffic limits')).toBeVisible()
+  /* Measured once the fade-in ends, or axe blends it with the page behind. */
+  await expect(dialog).toHaveCSS('opacity', '1')
+  await settled(page)
+
+  const unexpected = (await contrastViolations(page, '[role="dialog"]')).filter(
+    (node) => node.color !== KNOWN_SUBTLE_TOKEN,
+  )
+  expect(unexpected).toEqual([])
+})
+
+/* ------------------------------------------------------------------ *
+ * App Releases (plan.md AR4)
+ * ------------------------------------------------------------------ */
+
+test('the App Releases page, with its LIVE pills and status badges, has no contrast violations', async ({
+  page,
+}) => {
+  await signIn(page, ACCOUNTS.superAdmin)
+  await page.goto('/app-releases')
+  await expect(page.getByTestId('release-stat-personal')).toContainText('v1.3.0')
+  await settled(page)
+
+  const unexpected = (await contrastViolations(page)).filter(
+    (node) => node.color !== KNOWN_SUBTLE_TOKEN,
+  )
+  expect(unexpected).toEqual([])
+})
+
+test('the upload drawer, with its warnings painted, is legible', async ({ page }) => {
+  /*
+   * The warnings are `warning-foreground` on `warning-soft` — the shape the F5
+   * pass caught at 2.9:1 elsewhere — so they are painted, then measured.
+   */
+  await signIn(page, ACCOUNTS.superAdmin)
+  await page.goto('/app-releases')
+  await page.getByRole('button', { name: 'Upload new APK' }).click()
+  const drawer = page.getByRole('dialog', { name: 'Upload new APK' })
+  await drawer
+    .getByLabel('APK file')
+    .setInputFiles('tests/e2e/files/CallsChat-demo-v1.6.0.apk')
+  await expect(drawer.getByLabel('Version code')).toHaveValue('21')
+  await drawer.getByLabel('Version code').fill('14')
+  await drawer.getByRole('radio', { name: 'CallsChat Business' }).click()
+  await expect(drawer.getByTestId('upload-warnings')).toBeVisible()
+  await expect(drawer).toHaveCSS('opacity', '1')
+  await settled(page)
+
+  const unexpected = (await contrastViolations(page, '[role="dialog"]')).filter(
+    (node) => node.color !== KNOWN_SUBTLE_TOKEN,
+  )
+  expect(unexpected).toEqual([])
+})
+
+test('the rollback confirmation is legible, since it changes what every user installs', async ({
+  page,
+}) => {
+  await signIn(page, ACCOUNTS.superAdmin)
+  await page.goto('/app-releases')
+  await page
+    .getByRole('button', { name: 'Actions for CallsChat · v1.2.1 (Code 13)' })
+    .first()
+    .click()
+  await page.getByRole('menuitem', { name: 'Roll back to this build' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByText('Roll back CallsChat to v1.2.1')).toBeVisible()
   /* Measured once the fade-in ends, or axe blends it with the page behind. */
   await expect(dialog).toHaveCSS('opacity', '1')
   await settled(page)

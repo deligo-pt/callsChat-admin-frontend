@@ -230,7 +230,8 @@ function ConfirmActionForm({
 
   return (
     <>
-      <DialogHeader>
+      {/* `text-left`: the dialog default centres on phones, beside a left-hand icon. */}
+      <DialogHeader className="text-left">
         <div className="flex items-start gap-3">
           <div
             className={cn(
