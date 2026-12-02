@@ -9,6 +9,11 @@ import { cn } from '@/lib/cn'
 import { formatCount } from '@/lib/format'
 import type { HostApplication, LiveHost } from '@/types/hosts'
 
+import {
+  AUTO_PROVISIONED_LABEL,
+  AUTO_PROVISIONED_TEXT,
+} from '@/features/settings/liveStream/labels'
+
 /**
  * How one application row is drawn (plan.md §4.4, phase H4).
  */
@@ -171,16 +176,41 @@ const HOST_STATUS_TONE: Readonly<Record<string, string>> = {
 
 export function HostStatusCell({ record }: { record: LiveHost }) {
   const status = record.status?.trim()
-  if (!status) return <span className="text-foreground-muted">—</span>
+  const auto = record.isAutoProvisioned === true
+  if (!status && !auto) return <span className="text-foreground-muted">—</span>
 
   return (
+    <span className="inline-flex flex-wrap items-center gap-1.5">
+      {status ? (
+        <Badge
+          className={cn(
+            'font-medium',
+            HOST_STATUS_TONE[status] ?? 'bg-neutral-soft text-neutral-foreground',
+          )}
+        >
+          {status}
+        </Badge>
+      ) : null}
+      {auto ? <AutoProvisionedBadge /> : null}
+    </span>
+  )
+}
+
+/**
+ * Open Live Mode hosts (plan.md HA2, §3.3): they started hosting without an
+ * application, and lose the right to go live if approval is turned back on.
+ * The explanation is both the tooltip and screen-reader text, since a
+ * tooltip alone never reaches touch or keyboard users.
+ */
+function AutoProvisionedBadge() {
+  return (
     <Badge
-      className={cn(
-        'font-medium',
-        HOST_STATUS_TONE[status] ?? 'bg-neutral-soft text-neutral-foreground',
-      )}
+      className="border-info/40 bg-info-soft font-medium text-info-foreground"
+      title={AUTO_PROVISIONED_TEXT}
+      data-testid="auto-provisioned-badge"
     >
-      {status}
+      {AUTO_PROVISIONED_LABEL}
+      <span className="sr-only">. {AUTO_PROVISIONED_TEXT}</span>
     </Badge>
   )
 }

@@ -76,6 +76,8 @@ interface MockHost {
   withdrawableDiamonds: number | null
   pendingWithdrawal: number | null
   revenueSharePercent: number | null
+  /** Open Live Mode (plan.md HA0). Absent means `false`. */
+  isAutoProvisioned?: boolean
   isLive: boolean | null
   /** Live L4 — the room they are broadcasting in, when live. */
   currentLiveRoomId?: string | null
@@ -251,6 +253,38 @@ function populatedHosts(): MockHost[] {
       suspendedById: 'usr_admin_1',
       suspendedReason: 'Repeated copyright infringement during audio streaming.',
       user: { id: 'usr_100', email: null, profile: null },
+    },
+    {
+      /*
+       * Open Live Mode (plan.md HA0), copied from the one auto-provisioned
+       * row on test-api (2026-12-02): `approvedAt` equals the creation time
+       * of the first broadcast, and the revenue share is `null`.
+       */
+      id: 'prof_125',
+      userId: 'usr_101',
+      status: 'ACTIVE',
+      badgeLevel: 1,
+      totalLiveHours: 0,
+      totalLiveSessions: 0,
+      peakViewers: 1,
+      totalDiamondsEarned: 0,
+      totalGiftsReceived: 0,
+      withdrawableDiamonds: 0,
+      pendingWithdrawal: 0,
+      revenueSharePercent: null,
+      isAutoProvisioned: true,
+      isLive: false,
+      lastLiveAt: '2026-12-01T10:55:35.735Z',
+      followersCount: 0,
+      approvedAt: '2026-12-01T10:55:35.695Z',
+      suspendedAt: null,
+      suspendedById: null,
+      suspendedReason: null,
+      user: {
+        id: 'usr_101',
+        email: 'mina@test.com',
+        profile: { displayName: 'Mina Open', username: 'mina_live', avatarUrl: null },
+      },
     },
   ]
 }

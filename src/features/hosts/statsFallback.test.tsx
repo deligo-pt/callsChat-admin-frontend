@@ -76,14 +76,14 @@ describe('when the stats route is the 404 the live backend returns', () => {
 
     /*
      * The seed holds 3 applications — 2 PENDING, 0 APPROVED, 1 REJECTED — and
-     * 2 hosts, 1 ACTIVE and 1 SUSPENDED. Those are the numbers the dead
+     * 3 hosts, 2 ACTIVE (one auto-provisioned, HA0) and 1 SUSPENDED. Those are the numbers the dead
      * endpoint used to compute server-side.
      */
     expect(await tile(/All applications/)).toHaveTextContent('3')
     expect(await tile(/Pending review/)).toHaveTextContent('2')
     expect(await tile(/Approved/)).toHaveTextContent('0')
     expect(await tile(/Rejected/)).toHaveTextContent('1')
-    expect(await tile(/Active live hosts/)).toHaveTextContent('1')
+    expect(await tile(/Active live hosts/)).toHaveTextContent('2')
     expect(await tile(/Suspended or banned/)).toHaveTextContent('1')
   })
 

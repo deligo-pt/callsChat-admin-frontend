@@ -4,9 +4,9 @@ import { useCallback } from 'react'
 import { queryKeys } from '@/api/queryKeys'
 
 import type { SettingsBundle } from '@/api/systemSettings'
-import type { RateLimitSettings } from '@/types/settings'
+import type { LiveStreamSettings, RateLimitSettings } from '@/types/settings'
 
-import { fetchSettings, updateRateLimitSettings } from './api'
+import { fetchSettings, updateLiveStreamSettings, updateRateLimitSettings } from './api'
 
 /**
  * The settings singleton, shared by every tab.
@@ -91,6 +91,34 @@ export function useRateLimitMutation(onSuccess?: (saved: RateLimitSettings) => v
       )
       onSuccess?.(saved)
       await invalidate()
+    },
+  })
+}
+
+/**
+ * `PATCH /admin/settings/live-stream` (plan.md HA0, D5).
+ *
+ * Merges whatever the reply confirms into the cached record, then refetches
+ * the settings and the host lists: turning approval on or off changes which
+ * hosts can go live and what the Host applications screen should say.
+ */
+export function useLiveStreamMutation(onSuccess?: (saved: LiveStreamSettings) => void) {
+  const queryClient = useQueryClient()
+  const invalidate = useInvalidateSettings()
+
+  return useMutation({
+    mutationFn: updateLiveStreamSettings,
+    retry: false,
+    onSuccess: async (saved) => {
+      queryClient.setQueryData<SettingsBundle>(
+        queryKeys.configuration.settings,
+        (old) => (old ? { ...old, settings: { ...old.settings, ...saved } } : old),
+      )
+      onSuccess?.(saved)
+      await Promise.all([
+        invalidate(),
+        queryClient.invalidateQueries({ queryKey: queryKeys.hosts.all }),
+      ])
     },
   })
 }

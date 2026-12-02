@@ -69,6 +69,11 @@ const RateLimitTab = lazy(() =>
     default: m.RateLimitTab,
   })),
 )
+const LiveStreamTab = lazy(() =>
+  import('@/features/settings/liveStream/LiveStreamTab').then((m) => ({
+    default: m.LiveStreamTab,
+  })),
+)
 const EconomyTab = lazy(() =>
   import('@/features/settings/economy/EconomyTab').then((m) => ({
     default: m.EconomyTab,
@@ -319,6 +324,7 @@ const moduleRoutes: RouteObject[] = [
       { path: 'chat', element: suspended(<ChatTab />) },
       { path: 'platform', element: suspended(<PlatformTab />) },
       { path: 'economy', element: suspended(<EconomyTab />) },
+      { path: 'host-approval', element: suspended(<LiveStreamTab />) },
       { path: 'rate-limiting', element: suspended(<RateLimitTab />) },
       /*
        * Bootstrap — what mobile clients actually read at cold start

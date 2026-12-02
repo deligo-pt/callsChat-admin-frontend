@@ -280,6 +280,14 @@ export const ROUTES = {
   /** Rate limiting & OTP security (plan.md RL0). Same singleton record. */
   settingsRateLimiting: '/settings/rate-limiting',
   /**
+   * Host approval: whether users must apply before going live (Open Live
+   * Mode when off) and the minimum live duration. Named apart from the Live
+   * streams screen on purpose (2 Dec). Written by
+   * `PATCH /admin/settings/live-stream`;
+   * duration (plan.md HA1). Same singleton record.
+   */
+  settingsHostApproval: '/settings/host-approval',
+  /**
    * Bootstrap Configuration (plan.md §4.1).
    *
    * Platform is a **query parameter**, not a route segment: it is a view of
