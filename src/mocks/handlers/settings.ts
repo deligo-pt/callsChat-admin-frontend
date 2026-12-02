@@ -123,6 +123,8 @@ interface MockSettings {
   globalRateLimitWindowSeconds: number
   authRateLimitMax: number
   authRateLimitWindowSeconds: number
+  requireHostApproval: boolean
+  minLiveDurationMinutes: number
   updatedAt: string
   updatedBy: string | null
 }
@@ -182,6 +184,12 @@ const DEFAULT_SETTINGS: MockSettings = {
   globalRateLimitWindowSeconds: 60,
   authRateLimitMax: 10,
   authRateLimitWindowSeconds: 60,
+  /*
+   * ⚠️ The guide's default (ON), not staging's value: staging was in Open
+   * Live Mode when measured on 2026-12-02 (plan.md O5).
+   */
+  requireHostApproval: true,
+  minLiveDurationMinutes: 2,
   updatedAt: new Date().toISOString(),
   updatedBy: null,
 }
@@ -528,6 +536,37 @@ globalThis.__mockRateLimit = {
   },
 }
 
+/*
+ * Test switch for the live-stream PATCH (plan.md HA0).
+ *
+ * `rejectNext(code, message)` makes the next save fail once with that status
+ * pair: `FST_ERR_VALIDATION` for a 400, anything else for a 500. The UI
+ * refuses every value the server would, so this is the only way to reach the
+ * error paths.
+ */
+let liveStreamRejection: { code: string; message: string } | null = null
+
+declare global {
+  var __mockLiveStream:
+    | {
+        readonly rejectNext: (code: string, message: string) => void
+        readonly set: (values: { requireHostApproval?: boolean }) => void
+      }
+    | undefined
+}
+
+globalThis.__mockLiveStream = {
+  rejectNext: (code, message) => {
+    liveStreamRejection = { code, message }
+  },
+  set: (values) => {
+    if (typeof values.requireHostApproval === 'boolean') {
+      settings.requireHostApproval = values.requireHostApproval
+      persist()
+    }
+  },
+}
+
 export const settingsHandlers = [
   /** `GET /system/config` — public, unauthenticated, reshaped. */
   http.get(`${API_PREFIX}/system/config`, async () => {
@@ -565,6 +604,10 @@ export const settingsHandlers = [
             paymentProvider: settings.paymentProvider,
             subscriptionPlansEnabled: settings.subscriptionPlansEnabled,
           },
+        },
+        liveStream: {
+          minLiveDurationMinutes: settings.minLiveDurationMinutes,
+          requireHostApproval: settings.requireHostApproval,
         },
         appVersionPolicy: {
           android: publicPolicy(policies.android),
@@ -713,6 +756,79 @@ export const settingsHandlers = [
       data: Object.fromEntries(
         RATE_LIMIT_RULES.map((rule) => [rule.key, settings[rule.key]]),
       ),
+    })
+  }),
+
+  /**
+   * `PATCH /admin/settings/live-stream` (plan.md HA0), copied from the
+   * 2026-12-02 probes:
+   *
+   * - `{}` and unknown-only bodies are a **400** "At least one live stream
+   *   setting must be provided";
+   * - `requireHostApproval` must be a boolean (`null` refused);
+   * - `minLiveDurationMinutes` is a whole number from 1 to 1440, with the
+   *   live wording for each side.
+   *
+   * ⚠️ The success reply is the guide's (§2.2), never measured (plan.md O1).
+   */
+  http.patch(`${API_PREFIX}/admin/settings/live-stream`, async ({ request }) => {
+    const scenario = await applyScenario()
+    if (scenario) return scenario
+
+    if (liveStreamRejection !== null) {
+      const { code, message } = liveStreamRejection
+      liveStreamRejection = null
+      return code === VALIDATION
+        ? validationFailure([message])
+        : errorResponse(500, code as never, message)
+    }
+
+    const body = await readBody(request)
+    if (!body) return NULL_BODY()
+
+    const hasApproval = 'requireHostApproval' in body
+    const hasDuration = 'minLiveDurationMinutes' in body
+    if (!hasApproval && !hasDuration) {
+      return validationFailure([
+        'body/ At least one live stream setting must be provided',
+      ])
+    }
+
+    const issues: string[] = []
+    const approval = body['requireHostApproval']
+    if (hasApproval && typeof approval !== 'boolean') {
+      issues.push(
+        `body/requireHostApproval Expected boolean, received ${typeName(approval)}`,
+      )
+    }
+    const duration = body['minLiveDurationMinutes']
+    if (hasDuration) {
+      const at = 'body/minLiveDurationMinutes'
+      if (typeof duration !== 'number') {
+        issues.push(`${at} Expected number, received ${typeName(duration)}`)
+      } else if (!Number.isInteger(duration)) {
+        issues.push(`${at} Minimum live duration must be an integer`)
+      } else if (duration < 1) {
+        issues.push(`${at} Minimum live duration must be at least 1 minute`)
+      } else if (duration > 1440) {
+        issues.push(`${at} Minimum live duration cannot exceed 1440 minutes (24 hours)`)
+      }
+    }
+    if (issues.length > 0) return validationFailure(issues)
+
+    if (typeof approval === 'boolean') settings.requireHostApproval = approval
+    if (typeof duration === 'number') settings.minLiveDurationMinutes = duration
+    touch()
+
+    return HttpResponse.json({
+      success: true,
+      message: 'Live stream settings updated successfully.',
+      data: {
+        id: settings.id,
+        minLiveDurationMinutes: settings.minLiveDurationMinutes,
+        requireHostApproval: settings.requireHostApproval,
+        updatedAt: settings.updatedAt,
+      },
     })
   }),
 

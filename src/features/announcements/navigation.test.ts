@@ -43,11 +43,13 @@ describe('where the entry sits', () => {
     /*
      * Emoji packs joined Platform in phase G4 — no price, so not Diamonds —
      * and the gift catalog followed in T0. Legal & policies (LG1) sits right
-     * after Announcements — both are platform content.
+     * after Announcements — both are platform content — and App Releases
+     * (AR0) after Legal.
      */
     expect(platform?.items.map((item) => item.label)).toEqual([
       'Announcements',
       'Legal & policies',
+      'App Releases',
       'Emoji packs',
       'Gift catalog',
       'System Settings',

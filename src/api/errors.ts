@@ -12,6 +12,13 @@ export abstract class AppError extends Error {
   readonly status: number
   readonly correlationId: string | undefined
   readonly fieldErrors: readonly FieldError[]
+  /**
+   * The `error.code` exactly as the server sent it, before it was folded into
+   * {@link code}. Feature-specific codes such as `DUPLICATE_VERSION_CODE`
+   * (App Releases, plan.md D7) have no class of their own and would otherwise
+   * be lost. Set by {@link toAppError}; `undefined` when the body had none.
+   */
+  serverCode: string | undefined = undefined
 
   protected constructor(
     message: string,
@@ -237,15 +244,21 @@ export function toAppError(
   const correlationId = envelope?.correlationId ?? fallbackCorrelationId
   const message = envelope?.message ?? 'The request could not be completed.'
 
-  if (envelope?.code) {
-    const factory = ERROR_BY_CODE[envelope.code]
-    if (factory) return factory(message, correlationId, envelope.details ?? [])
+  const error = build()
+  error.serverCode = envelope?.code
+  return error
+
+  function build(): AppError {
+    if (envelope?.code) {
+      const factory = ERROR_BY_CODE[envelope.code]
+      if (factory) return factory(message, correlationId, envelope.details ?? [])
+    }
+
+    const byStatus = ERROR_BY_STATUS[status]
+    if (byStatus) return byStatus(message, correlationId)
+
+    return new InternalError(message, status, correlationId)
   }
-
-  const byStatus = ERROR_BY_STATUS[status]
-  if (byStatus) return byStatus(message, correlationId)
-
-  return new InternalError(message, status, correlationId)
 }
 
 export function isAppError(error: unknown): error is AppError {

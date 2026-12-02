@@ -226,6 +226,14 @@ export const liveHostSchema = z.object({
   /** The host's share of a gift, as a whole percent (`70` on every live row). */
   revenueSharePercent: z.number().nullable().optional(),
 
+  /**
+   * `true` when the profile was created by the backend on a first broadcast
+   * in Open Live Mode, with no application (Host Approval Toggle guide §1).
+   * If approval is turned back on, these hosts must apply before going live
+   * again. Measured 2026-12-02 on every row; optional for older backends.
+   */
+  isAutoProvisioned: z.boolean().nullable().optional(),
+
   /** ⚠️ Live *now*. A suspension ends an active broadcast (doc §5.2). */
   isLive: z.boolean().nullable().optional(),
   currentLiveRoomId: z.string().nullable().optional(),

@@ -14,6 +14,7 @@ import {
   Scale,
   Settings2,
   ShieldCheck,
+  Smartphone,
   Smile,
   Users,
   Wallet,
@@ -379,6 +380,18 @@ export const NAV_SECTIONS: readonly NavSection[] = [
         icon: Scale,
         permission: PERMISSIONS.legalView,
         matchPrefix: '/legal',
+      },
+      /*
+       * App Releases (plan.md D1, AR0). Platform content like Legal: the APK
+       * every new user downloads. `releases.view` — ADMIN and SUPER_ADMIN, no
+       * Moderator. `Smartphone` because `Package` is Diamond packages.
+       */
+      {
+        label: 'App Releases',
+        to: ROUTES.appReleases,
+        icon: Smartphone,
+        permission: PERMISSIONS.releasesView,
+        matchPrefix: '/app-releases',
       },
       /*
        * Phase G4. Beside Announcements because both are platform content

@@ -329,7 +329,8 @@ describe('the stats counters follow the data', () => {
 
     const stats = await fetchHostApplicationStats()
     expect(stats.suspendedHostsCount).toBe(2)
-    expect(stats.activeHostsCount).toBe(0)
+    /* The auto-provisioned host added in HA0 is still ACTIVE. */
+    expect(stats.activeHostsCount).toBe(1)
   })
 })
 

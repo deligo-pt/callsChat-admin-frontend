@@ -1539,7 +1539,7 @@ async function openDashboard(page: Page, busy: boolean): Promise<void> {
   await expect(page.getByRole('region', { name: 'All time' })).toContainText(
     'Messages sent',
   )
-  await expect(page.getByText('Waiting for review')).toBeVisible()
+  await expect(page.getByText('Waiting for review').first()).toBeVisible()
   await settled(page)
 }
 
@@ -1734,4 +1734,153 @@ test('the lockout confirmation is legible, since it can lock admins out', async 
     (node) => node.color !== KNOWN_SUBTLE_TOKEN,
   )
   expect(unexpected).toEqual([])
+})
+
+/* ------------------------------------------------------------------ *
+ * App Releases (plan.md AR4)
+ * ------------------------------------------------------------------ */
+
+test('the App Releases page, with its LIVE pills and status badges, has no contrast violations', async ({
+  page,
+}) => {
+  await signIn(page, ACCOUNTS.superAdmin)
+  await page.goto('/app-releases')
+  await expect(page.getByTestId('release-stat-personal')).toContainText('v1.3.0')
+  await settled(page)
+
+  const unexpected = (await contrastViolations(page)).filter(
+    (node) => node.color !== KNOWN_SUBTLE_TOKEN,
+  )
+  expect(unexpected).toEqual([])
+})
+
+test('the upload drawer, with its warnings painted, is legible', async ({ page }) => {
+  /*
+   * The warnings are `warning-foreground` on `warning-soft` — the shape the F5
+   * pass caught at 2.9:1 elsewhere — so they are painted, then measured.
+   */
+  await signIn(page, ACCOUNTS.superAdmin)
+  await page.goto('/app-releases')
+  await page.getByRole('button', { name: 'Upload new APK' }).click()
+  const drawer = page.getByRole('dialog', { name: 'Upload new APK' })
+  await drawer
+    .getByLabel('APK file')
+    .setInputFiles('tests/e2e/files/CallsChat-demo-v1.6.0.apk')
+  await expect(drawer.getByLabel('Version code')).toHaveValue('21')
+  await drawer.getByLabel('Version code').fill('14')
+  await drawer.getByRole('radio', { name: 'CallsChat Business' }).click()
+  await expect(drawer.getByTestId('upload-warnings')).toBeVisible()
+  await expect(drawer).toHaveCSS('opacity', '1')
+  await settled(page)
+
+  const unexpected = (await contrastViolations(page, '[role="dialog"]')).filter(
+    (node) => node.color !== KNOWN_SUBTLE_TOKEN,
+  )
+  expect(unexpected).toEqual([])
+})
+
+test('the rollback confirmation is legible, since it changes what every user installs', async ({
+  page,
+}) => {
+  await signIn(page, ACCOUNTS.superAdmin)
+  await page.goto('/app-releases')
+  await page
+    .getByRole('button', { name: 'Actions for CallsChat · v1.2.1 (Code 13)' })
+    .first()
+    .click()
+  await page.getByRole('menuitem', { name: 'Roll back to this build' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByText('Roll back CallsChat to v1.2.1')).toBeVisible()
+  /* Measured once the fade-in ends, or axe blends it with the page behind. */
+  await expect(dialog).toHaveCSS('opacity', '1')
+  await settled(page)
+
+  const unexpected = (await contrastViolations(page, '[role="dialog"]')).filter(
+    (node) => node.color !== KNOWN_SUBTLE_TOKEN,
+  )
+  expect(unexpected).toEqual([])
+})
+
+/* ------------------------------------------------------------------ *
+ * Host approval (plan.md HA3)
+ * ------------------------------------------------------------------ */
+
+async function hostApprovalPage(page: Page) {
+  await signIn(page, ACCOUNTS.superAdmin)
+  await page.goto('/settings/host-approval')
+  await expect(
+    page.getByRole('switch', { name: 'Require host application & approval' }),
+  ).toBeVisible()
+}
+
+test('the Host approval section has no contrast violations, in both states', async ({
+  page,
+}) => {
+  await hostApprovalPage(page)
+  await settled(page)
+  expect(
+    (await contrastViolations(page)).filter(
+      (node) => node.color !== KNOWN_SUBTLE_TOKEN,
+    ),
+  ).toEqual([])
+
+  await page.evaluate(() =>
+    globalThis.__mockLiveStream?.set({ requireHostApproval: false }),
+  )
+  await page.reload()
+  await expect(page.getByTestId('host-approval-state')).toContainText('Open Live Mode')
+  await settled(page)
+  expect(
+    (await contrastViolations(page)).filter(
+      (node) => node.color !== KNOWN_SUBTLE_TOKEN,
+    ),
+  ).toEqual([])
+})
+
+test('both host approval confirmations are legible', async ({ page }) => {
+  await hostApprovalPage(page)
+  const toggle = page.getByRole('switch', {
+    name: 'Require host application & approval',
+  })
+
+  for (const confirm of ['Turn off approval', 'Require approval']) {
+    await toggle.click()
+    const dialog = page.getByRole('dialog')
+    /* Measured once the fade-in ends, or axe blends it with the page behind. */
+    await expect(dialog).toHaveCSS('opacity', '1')
+    await settled(page)
+    expect(
+      (await contrastViolations(page, '[role="dialog"]')).filter(
+        (node) => node.color !== KNOWN_SUBTLE_TOKEN,
+      ),
+    ).toEqual([])
+    await dialog.getByRole('button', { name: confirm }).click()
+    await expect(dialog).toBeHidden()
+  }
+})
+
+test('the Open Live Mode banner and the Auto-provisioned badge are legible', async ({
+  page,
+}) => {
+  await hostApprovalPage(page)
+  await page.evaluate(() => {
+    globalThis.__mockHosts?.seed()
+    globalThis.__mockLiveStream?.set({ requireHostApproval: false })
+  })
+
+  await page.goto('/host-applications')
+  await expect(page.getByTestId('open-live-mode-banner')).toBeVisible()
+  await settled(page)
+  expect(
+    (await contrastViolations(page, '[data-testid="open-live-mode-banner"]')).filter(
+      (node) => node.color !== KNOWN_SUBTLE_TOKEN,
+    ),
+  ).toEqual([])
+
+  await page.goto('/hosts')
+  await expect(page.getByTestId('auto-provisioned-badge')).toHaveCount(1)
+  await settled(page)
+  expect(
+    await contrastViolations(page, '[data-testid="auto-provisioned-badge"]'),
+  ).toEqual([])
 })

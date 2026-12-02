@@ -97,6 +97,23 @@ export const systemSettingsSchema = z.object({
   authRateLimitMax: z.number().int().optional(),
   authRateLimitWindowSeconds: z.number().int().optional(),
 
+  /* ----------------------------------------------------------------- *
+   * Live streaming — measured on test-api 2026-12-02 (plan.md HA0).
+   * ----------------------------------------------------------------- */
+
+  /**
+   * `false` is **Open Live Mode**: every user who isn't suspended or banned
+   * can go live without applying, and the backend creates their host profile
+   * on the first broadcast (`isAutoProvisioned: true`). Written by
+   * `PATCH /admin/settings/live-stream`.
+   *
+   * ⚠️ Optional for the same reason as the economy pair. The guide calls ON
+   * the default, but staging was OFF when measured — never assume either.
+   */
+  requireHostApproval: z.boolean().optional(),
+  /** Whole minutes, 1–1440 ({@link LIVE_DURATION_MIN_MINUTES}). */
+  minLiveDurationMinutes: z.number().int().optional(),
+
   updatedAt: isoDateTime,
   /** Bare admin ID with no name or email attached — see §8 O2. */
   updatedBy: idSchema.nullable(),
@@ -220,6 +237,49 @@ export const rateLimitMutationResponseSchema = z.object({
   message: z.string(),
   data: rateLimitSettingsSchema,
 })
+
+/* ------------------------------------------------------------------ *
+ * Live streaming — PATCH /admin/settings/live-stream (plan.md HA0)
+ * ------------------------------------------------------------------ */
+
+/**
+ * Server bounds, **measured** 2026-12-02: `0` → "must be at least 1 minute",
+ * `2.5` → "must be an integer", `100000` → "cannot exceed 1440 minutes
+ * (24 hours)". `{}` or unknown-only keys → "At least one live stream setting
+ * must be provided" (a 400, unlike rate limiting's 200).
+ */
+export const LIVE_DURATION_MIN_MINUTES = 1
+export const LIVE_DURATION_MAX_MINUTES = 1440
+
+export interface LiveStreamSettingsPatch {
+  readonly requireHostApproval?: boolean
+  readonly minLiveDurationMinutes?: number
+}
+
+/**
+ * ⚠️ **Unverified.** A successful PATCH was never sent (plan.md O1); this is
+ * guide §2.2's `{ id, minLiveDurationMinutes, requireHostApproval, updatedAt }`
+ * kept deliberately loose. The caller refetches `GET /admin/settings` after a
+ * save (D5) rather than trusting it, so a different reply cannot break a
+ * save that the server accepted.
+ */
+export const liveStreamMutationResponseSchema = z.object({
+  success: z.literal(true),
+  message: z.string().optional(),
+  data: z
+    .object({
+      requireHostApproval: z.boolean().optional(),
+      minLiveDurationMinutes: z.number().int().optional(),
+    })
+    .passthrough()
+    .nullable()
+    .optional(),
+})
+
+export type LiveStreamSettings = Pick<
+  SystemSettings,
+  'requireHostApproval' | 'minLiveDurationMinutes'
+>
 
 export const logoUploadResponseSchema = z.object({
   success: z.literal(true),
@@ -418,6 +478,13 @@ export const publicConfigSchema = z.object({
         subscriptionPlansEnabled: z.boolean(),
       }),
     }),
+    /** Measured 2026-12-02. Optional: added after the rest of this shape. */
+    liveStream: z
+      .object({
+        minLiveDurationMinutes: z.number().int(),
+        requireHostApproval: z.boolean(),
+      })
+      .optional(),
     appVersionPolicy: z.object({
       android: z.object({
         latestVersion: z.string(),

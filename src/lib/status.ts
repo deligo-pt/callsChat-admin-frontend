@@ -45,6 +45,7 @@ export type StatusDomain =
   | 'announcementPriority'
   | 'liveRoom'
   | 'legal'
+  | 'appRelease'
 
 type DomainMap = Readonly<Record<string, StatusDescriptor>>
 
@@ -323,6 +324,13 @@ const LEGAL: DomainMap = {
   ARCHIVED: { label: 'Archived', tone: 'locked' },
 }
 
+/** App Releases (plan.md AR1). DISABLED is a pulled build, so it reads as a warning sign. */
+const APP_RELEASE: DomainMap = {
+  DRAFT: { label: 'Draft', tone: 'neutral' },
+  ACTIVE: { label: 'Active', tone: 'success' },
+  DISABLED: { label: 'Disabled', tone: 'danger' },
+}
+
 const ANNOUNCEMENT: DomainMap = {
   DRAFT: { label: 'Draft', tone: 'neutral' },
   PUBLISHED: { label: 'Published', tone: 'success' },
@@ -389,6 +397,7 @@ const DOMAINS: Readonly<Record<StatusDomain, DomainMap>> = {
   announcementPriority: ANNOUNCEMENT_PRIORITY,
   liveRoom: LIVE_ROOM,
   legal: LEGAL,
+  appRelease: APP_RELEASE,
 }
 
 /** The three states the maintenance card and the global banner can be in. */

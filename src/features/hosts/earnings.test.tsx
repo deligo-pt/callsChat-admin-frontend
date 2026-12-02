@@ -73,7 +73,8 @@ describe('the two balances are never one number', () => {
      * earnings is not the guarantee — a bare number on the row that does not
      * is exactly the failure being guarded against.
      */
-    expect(screen.getAllByText('diamonds withdrawable')).toHaveLength(2)
+    /* Three seeded hosts since HA0 added the auto-provisioned one. */
+    expect(screen.getAllByText('diamonds withdrawable')).toHaveLength(3)
   })
 
   it('keeps lifetime, withdrawable and in-flight as three separate figures', async () => {

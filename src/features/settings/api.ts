@@ -8,6 +8,7 @@ import {
   backupTriggerResponseSchema,
   logoUploadResponseSchema,
   publicConfigSchema,
+  liveStreamMutationResponseSchema,
   rateLimitMutationResponseSchema,
   settingsMutationResponseSchema,
   smsMutationResponseSchema,
@@ -15,6 +16,8 @@ import {
   smsTestResponseSchema,
   systemSettingsSchema,
   type BackupList,
+  type LiveStreamSettings,
+  type LiveStreamSettingsPatch,
   type PublicConfig,
   type RateLimitSettings,
   type SmsSettings,
@@ -121,6 +124,38 @@ export async function updateRateLimitSettings(
     resource: 'system-settings-rate-limiting',
   })
   return response.data
+}
+
+/**
+ * `PATCH /admin/settings/live-stream` (plan.md HA0).
+ *
+ * Its own function: the reply is unverified (plan.md O1) and, per the guide,
+ * carries only the live-stream fields. What it returns is merged into the
+ * cache and then replaced by a refetch, so only the two known fields are read
+ * from it.
+ *
+ * ⚠️ `{}` is a **400** here ("At least one live stream setting must be
+ * provided"), so the caller never sends an empty save.
+ */
+export async function updateLiveStreamSettings(
+  payload: LiveStreamSettingsPatch,
+): Promise<LiveStreamSettings> {
+  const response = await apiClient.patch<
+    z.infer<typeof liveStreamMutationResponseSchema>
+  >('/admin/settings/live-stream', {
+    body: payload,
+    schema: liveStreamMutationResponseSchema,
+    resource: 'system-settings-live-stream',
+  })
+  const data = response.data ?? {}
+  const saved: { -readonly [K in keyof LiveStreamSettings]: LiveStreamSettings[K] } = {}
+  if (typeof data.requireHostApproval === 'boolean') {
+    saved.requireHostApproval = data.requireHostApproval
+  }
+  if (typeof data.minLiveDurationMinutes === 'number') {
+    saved.minLiveDurationMinutes = data.minLiveDurationMinutes
+  }
+  return saved
 }
 
 /**

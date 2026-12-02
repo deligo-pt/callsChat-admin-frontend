@@ -93,6 +93,15 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
       'The signup bonus and the floor on a creator moving earnings into their spending wallet.',
     shipped: true,
   },
+  /* Added 2026-12-02 in HA1 (Host Approval Toggle). */
+  {
+    value: 'host-approval',
+    label: 'Host approval',
+    to: ROUTES.settingsHostApproval,
+    description:
+      'Whether users must be approved as hosts before going live, and the shortest a live session can be.',
+    shipped: true,
+  },
   /*
    * Added 2026-11-25 in RL0 with `shipped: false`, flipped in RL1 when the
    * two cards could save.

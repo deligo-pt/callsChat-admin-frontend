@@ -69,6 +69,11 @@ const RateLimitTab = lazy(() =>
     default: m.RateLimitTab,
   })),
 )
+const LiveStreamTab = lazy(() =>
+  import('@/features/settings/liveStream/LiveStreamTab').then((m) => ({
+    default: m.LiveStreamTab,
+  })),
+)
 const EconomyTab = lazy(() =>
   import('@/features/settings/economy/EconomyTab').then((m) => ({
     default: m.EconomyTab,
@@ -138,6 +143,11 @@ const HostsPage = lazy(() =>
 const LiveStreamsPage = lazy(() =>
   import('@/features/liveStreams/LiveStreamsPage').then((m) => ({
     default: m.LiveStreamsPage,
+  })),
+)
+const AppReleasesPage = lazy(() =>
+  import('@/features/appReleases/AppReleasesPage').then((m) => ({
+    default: m.AppReleasesPage,
   })),
 )
 const LegalPage = lazy(() =>
@@ -314,6 +324,7 @@ const moduleRoutes: RouteObject[] = [
       { path: 'chat', element: suspended(<ChatTab />) },
       { path: 'platform', element: suspended(<PlatformTab />) },
       { path: 'economy', element: suspended(<EconomyTab />) },
+      { path: 'host-approval', element: suspended(<LiveStreamTab />) },
       { path: 'rate-limiting', element: suspended(<RateLimitTab />) },
       /*
        * Bootstrap — what mobile clients actually read at cold start
@@ -544,6 +555,19 @@ const moduleRoutes: RouteObject[] = [
     element: (
       <RequirePermission permission={PERMISSIONS.liveView} resource="live streams">
         {suspended(<LiveRoomPage />)}
+      </RequirePermission>
+    ),
+  },
+
+  /*
+   * App Releases (plan.md AR0). `releases.view` — ADMIN and SUPER_ADMIN.
+   * Uploading, editing and promoting check `releases.manage` inside the page.
+   */
+  {
+    path: ROUTES.appReleases,
+    element: (
+      <RequirePermission permission={PERMISSIONS.releasesView} resource="app releases">
+        {suspended(<AppReleasesPage />)}
       </RequirePermission>
     ),
   },
