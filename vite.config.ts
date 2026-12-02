@@ -56,6 +56,14 @@ export default defineConfig(({ mode }) => {
       envGuard(env),
       ...(useMocks ? [] : [stripMockWorker()]),
     ],
+    /*
+     * App Releases' APK reader is imported lazily, so the dev server would
+     * otherwise discover it on first use and reload the page mid-upload-form
+     * to pre-bundle it (seen in AR2). Listing it bundles it up front.
+     */
+    optimizeDeps: {
+      include: ['app-info-parser/dist/app-info-parser.min.js'],
+    },
     resolve: {
       alias: [
         /*

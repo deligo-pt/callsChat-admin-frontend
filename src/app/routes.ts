@@ -235,6 +235,11 @@ export const ROUTES = {
    */
   emojiPacks: '/emoji-packs',
   /**
+   * App Releases (plan.md D1, AR0) — the APK builds the landing page serves.
+   * Not the release *policy* (minimum/latest version), which is Bootstrap.
+   */
+  appReleases: '/app-releases',
+  /**
    * The gift catalog (plan.md §4, phase T0). **Moved to Platform 2026-11-01**,
    * beside emoji packs: both are staff-curated content pushed to every client.
    * Its old address redirects here, so G2–G6 links and bookmarks keep
@@ -274,6 +279,14 @@ export const ROUTES = {
   settingsEconomy: '/settings/economy',
   /** Rate limiting & OTP security (plan.md RL0). Same singleton record. */
   settingsRateLimiting: '/settings/rate-limiting',
+  /**
+   * Host approval: whether users must apply before going live (Open Live
+   * Mode when off) and the minimum live duration. Named apart from the Live
+   * streams screen on purpose (2 Dec). Written by
+   * `PATCH /admin/settings/live-stream`;
+   * duration (plan.md HA1). Same singleton record.
+   */
+  settingsHostApproval: '/settings/host-approval',
   /**
    * Bootstrap Configuration (plan.md §4.1).
    *

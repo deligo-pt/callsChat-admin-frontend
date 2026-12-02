@@ -23,6 +23,7 @@ import {
 import { ApplicationDrawer } from './ApplicationDrawer'
 import { ApplicantCell, NicheCell, StatusCell, SubmittedCell } from './cells'
 import { ANY } from './listParams'
+import { OpenLiveModeBanner } from './OpenLiveModeBanner'
 import { StatsStrip } from './StatsStrip'
 import { useHostApplicationStatsFallback } from './statsFallback'
 import { useHostApplicationListParams } from './useHostApplicationListParams'
@@ -154,6 +155,8 @@ export function HostApplicationsPage() {
         title="Host applications"
         description="Creators asking to go live. Approving one activates their host profile immediately."
       />
+
+      <OpenLiveModeBanner />
 
       <StatsStrip
         stats={counters}

@@ -1,4 +1,5 @@
 import { announcementHandlers } from './announcements'
+import { appReleaseHandlers } from './appReleases'
 import { authHandlers } from './auth'
 import { bootstrapHandlers } from './bootstrap'
 import { catalogHandlers } from './catalog'
@@ -30,6 +31,12 @@ export const handlers = [
   ...verificationHandlers,
   ...walletHandlers,
   ...walletTransactionHandlers,
+  /*
+   * App Releases (plan.md AR0, AR2) — before the catalog, whose catch-all PUT
+   * on the media host would otherwise swallow the APK uploads this module
+   * records for its `APK_NOT_UPLOADED` check.
+   */
+  ...appReleaseHandlers,
   ...catalogHandlers,
   /*
    * Also before `resourceHandlers`, and for a sharper reason than the others:

@@ -1,3 +1,5 @@
+import type { LiveStreamSettings, LiveStreamSettingsPatch } from '@/types/settings'
+
 /**
  * Payload builders for the settings write routes.
  *
@@ -225,4 +227,35 @@ export function buildSmsPayload(values: SmsFormValues): Record<string, unknown> 
   }
 
   return payload
+}
+
+/* ------------------------------------------------------------------ *
+ * Live streaming — PATCH /admin/settings/live-stream (plan.md HA0, D4)
+ * ------------------------------------------------------------------ */
+
+/**
+ * Only the fields that differ from what was loaded, or `null` when nothing
+ * did. The route answers `{}` with a 400, so "nothing changed" must never
+ * reach it as an empty body.
+ */
+export function buildLiveStreamPayload(
+  initial: LiveStreamSettings,
+  next: LiveStreamSettings,
+): LiveStreamSettingsPatch | null {
+  const payload: {
+    -readonly [K in keyof LiveStreamSettingsPatch]: LiveStreamSettingsPatch[K]
+  } = {}
+  if (
+    next.requireHostApproval !== undefined &&
+    next.requireHostApproval !== initial.requireHostApproval
+  ) {
+    payload.requireHostApproval = next.requireHostApproval
+  }
+  if (
+    next.minLiveDurationMinutes !== undefined &&
+    next.minLiveDurationMinutes !== initial.minLiveDurationMinutes
+  ) {
+    payload.minLiveDurationMinutes = next.minLiveDurationMinutes
+  }
+  return Object.keys(payload).length > 0 ? payload : null
 }
