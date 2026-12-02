@@ -311,7 +311,7 @@ export function GiftCatalogPage() {
           description="Viewers have nothing to send. Gifts belong to a category, so a category comes first."
         />
       ) : (
-        <ol className="space-y-4" aria-label="Gift categories">
+        <ol className="space-y-8" aria-label="Gift categories">
           {categories.map((category, index) => (
             <CategorySection
               key={category.id}
@@ -442,14 +442,13 @@ function CategorySection({
   const headingId = `gift-category-${category.id}`
 
   return (
-    <li
-      className={cn(
-        'rounded-lg border border-border bg-surface',
-        !isActive(category) && 'border-dashed',
-      )}
-      aria-labelledby={headingId}
-    >
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
+    <li className="space-y-3" aria-labelledby={headingId}>
+      <div
+        className={cn(
+          'flex flex-wrap items-center justify-between gap-3 border-b border-border pb-2.5',
+          !isActive(category) && 'border-dashed',
+        )}
+      >
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <h2 id={headingId} className="min-w-0 font-semibold wrap-anywhere">
             {name}
@@ -484,24 +483,22 @@ function CategorySection({
       </div>
 
       {!isActive(category) ? (
-        /*
-         * ⚠️ Measured 2026-10-28: the apps' catalog omits every gift in an
-         * inactive category, Active badges notwithstanding. Said here because
-         * the badges below would otherwise say the opposite.
-         */
-        <p className="border-b border-border px-4 py-2 text-caption text-foreground-muted">
+        <p className="text-caption text-foreground-muted">
           This category is inactive, so none of its gifts are shown in the apps.
         </p>
       ) : null}
 
       {shown.length === 0 ? (
-        <p className="px-4 py-4 text-body text-foreground-muted">
+        <p className="py-3 text-body text-foreground-muted">
           {all.length === 0
             ? 'No gifts in this category.'
             : `No ${view === 'active' ? 'active' : 'inactive'} gifts in this category.`}
         </p>
       ) : (
-        <ol className="divide-y divide-border" aria-label={`Gifts in ${name}`}>
+        <ol
+          className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
+          aria-label={`Gifts in ${name}`}
+        >
           {shown.map((gift, index) => (
             <GiftRow
               key={gift.id}
@@ -547,48 +544,63 @@ function GiftRow({
 
   return (
     <li
-      className="flex items-center gap-3 px-4 py-3"
+      className={cn(
+        'flex flex-col justify-between gap-2.5 rounded-lg border border-border/70 p-3 transition-colors hover:bg-surface-muted/40',
+        !isActive(gift) && 'border-dashed opacity-75',
+      )}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
+      onMouseEnter={() => setFocused(true)}
+      onMouseLeave={() => setFocused(false)}
     >
-      <CatalogAsset value={gift.iconUrl ?? gift.animationUrl} active={focused} />
-
-      <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="line-clamp-2 font-medium wrap-anywhere" title={name}>
+      <div className="order-2 min-w-0">
+        <p className="truncate font-medium text-foreground" title={name}>
           {name}
-        </span>
-        <span className="flex flex-wrap items-center gap-2">
-          <span
-            className={cn(
-              'tabular text-caption',
-              free ? 'font-medium text-warning-foreground' : 'text-foreground-muted',
-            )}
-          >
-            {typeof price === 'number' && Number.isFinite(price)
-              ? `${formatCount(Math.trunc(price))} diamonds`
-              : 'No price'}
-          </span>
-          <ActiveBadge active={isActive(gift)} />
-        </span>
-      </span>
+        </p>
+      </div>
 
-      {mayReorder ? (
-        <MoveButtons
-          name={name}
-          first={first}
-          last={last}
-          busy={busy}
-          onMove={onMove}
+      <div className="relative order-1 flex h-24 items-center justify-center rounded-md bg-surface-muted/40">
+        <CatalogAsset
+          value={gift.iconUrl ?? gift.animationUrl}
+          active={focused}
+          className="size-18"
         />
-      ) : null}
-      {onEdit && onToggle ? (
-        <RowMenu label={`Actions for ${name}`}>
-          <DropdownMenuItem onSelect={onEdit}>Edit</DropdownMenuItem>
-          <DropdownMenuItem onSelect={onToggle}>
-            {isActive(gift) ? 'Deactivate' : 'Reactivate'}
-          </DropdownMenuItem>
-        </RowMenu>
-      ) : null}
+        {(mayReorder || (onEdit && onToggle)) && (
+          <div className="absolute top-1 right-1 flex items-center">
+            {mayReorder ? (
+              <MoveButtons
+                name={name}
+                first={first}
+                last={last}
+                busy={busy}
+                onMove={onMove}
+              />
+            ) : null}
+            {onEdit && onToggle ? (
+              <RowMenu label={`Actions for ${name}`}>
+                <DropdownMenuItem onSelect={onEdit}>Edit</DropdownMenuItem>
+                <DropdownMenuItem onSelect={onToggle}>
+                  {isActive(gift) ? 'Deactivate' : 'Reactivate'}
+                </DropdownMenuItem>
+              </RowMenu>
+            ) : null}
+          </div>
+        )}
+      </div>
+
+      <div className="order-3 flex flex-wrap items-center justify-between gap-2 pt-1">
+        <span
+          className={cn(
+            'tabular text-caption',
+            free ? 'font-medium text-warning-foreground' : 'text-foreground-muted',
+          )}
+        >
+          {typeof price === 'number' && Number.isFinite(price)
+            ? `${formatCount(Math.trunc(price))} diamonds`
+            : 'No price'}
+        </span>
+        <ActiveBadge active={isActive(gift)} />
+      </div>
     </li>
   )
 }

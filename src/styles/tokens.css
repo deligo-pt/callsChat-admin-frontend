@@ -112,51 +112,54 @@
 
   /* ---------------------------------------------------------------------
    * 2. Semantic aliases — THIS is the component API
+   *
+   * Mapped via `var(--*)` so `:root` (light) and `.dark` (dark) switch
+   * seamlessly without touching any component.
    * ------------------------------------------------------------------- */
 
   /* Surfaces */
-  --color-background: #ffffff;
-  --color-surface: #ffffff;
-  --color-surface-muted: #f6f8fb;
-  --color-surface-sunken: #eef1f6;
-  --color-overlay: rgb(15 23 42 / 0.55);
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-surface-sunken: var(--surface-sunken);
+  --color-overlay: var(--overlay);
 
   /* Text */
-  --color-foreground: var(--color-navy-500);
-  --color-foreground-muted: var(--color-navy-300);
-  --color-foreground-subtle: var(--color-navy-200);
-  --color-foreground-inverse: #ffffff;
+  --color-foreground: var(--foreground);
+  --color-foreground-muted: var(--foreground-muted);
+  --color-foreground-subtle: var(--foreground-subtle);
+  --color-foreground-inverse: var(--foreground-inverse);
 
   /* Borders */
-  --color-border: #e4e8ef;
-  --color-border-strong: #cdd4e0;
-  --color-border-focus: var(--color-primary-500);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-border-focus: var(--border-focus);
 
   /* Primary action */
-  --color-primary: var(--color-primary-500);
-  --color-primary-hover: var(--color-primary-600);
-  --color-primary-active: var(--color-primary-700);
-  --color-primary-soft: var(--color-primary-50);
-  --color-primary-foreground: #ffffff;
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-active: var(--primary-active);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-foreground: var(--primary-foreground);
 
   /* Accent */
-  --color-accent: var(--color-accent-500);
-  --color-accent-soft: var(--color-accent-50);
-  --color-accent-foreground: var(--color-navy-500);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-foreground: var(--accent-foreground);
 
   /* Status tones — consumed through lib/status.ts, never directly */
   --color-success: var(--color-green-500);
-  --color-success-soft: var(--color-green-50);
-  --color-success-foreground: var(--color-green-800);
+  --color-success-soft: var(--success-soft);
+  --color-success-foreground: var(--success-foreground);
 
   --color-warning: var(--color-orange-500);
-  --color-warning-soft: var(--color-orange-50);
-  --color-warning-foreground: var(--color-orange-800);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-foreground: var(--warning-foreground);
 
   --color-danger: var(--color-red-500);
   --color-danger-hover: var(--color-red-600);
-  --color-danger-soft: var(--color-red-50);
-  --color-danger-foreground: var(--color-red-800);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-foreground: var(--danger-foreground);
   /*
    * The fill for a SOLID danger button, and it is deliberately darker than
    * `--color-danger`.
@@ -164,61 +167,56 @@
    * White on `red-500` measures **3.37:1**, below the 4.5:1 AA floor — found
    * by the B5 contrast pass on the confirmation dialog's confirm button
    * (plan.md B5). `red-600` is still only 4.01:1; `red-700` is 6.07:1.
-   *
-   * `--color-danger` itself is left alone on purpose: it paints dots, borders
-   * and icons, where a darker red would change the whole product's alarm
-   * colour to fix a problem that only exists behind white text.
    */
   --color-danger-strong: var(--color-red-700);
   --color-danger-strong-hover: var(--color-red-800);
 
   --color-info: var(--color-accent-500);
-  --color-info-soft: var(--color-accent-50);
-  --color-info-foreground: var(--color-accent-800);
+  --color-info-soft: var(--info-soft);
+  --color-info-foreground: var(--info-foreground);
 
   --color-locked: var(--color-violet-500);
-  --color-locked-soft: var(--color-violet-50);
-  --color-locked-foreground: var(--color-violet-800);
+  --color-locked-soft: var(--locked-soft);
+  --color-locked-foreground: var(--locked-foreground);
 
   --color-neutral: var(--color-navy-200);
-  --color-neutral-soft: var(--color-grey-200);
-  --color-neutral-foreground: var(--color-navy-400);
+  --color-neutral-soft: var(--neutral-soft);
+  --color-neutral-foreground: var(--neutral-foreground);
 
   /* ---------------------------------------------------------------------
-   * 2b. shadcn/ui compatibility layer
-   *
-   * shadcn primitives are generated against a fixed set of token names.
-   * Mapping them onto the CallsChat semantics above means every copied
-   * component is themed correctly on arrival — we never hand-edit colors
-   * inside components/ui/.
+   * 2b. shadcn/ui compatibility layer (including shadcn-admin sidebar tokens)
    * ------------------------------------------------------------------- */
-  --color-foreground-DEFAULT: var(--color-foreground);
-  --color-card: var(--color-surface);
-  --color-card-foreground: var(--color-foreground);
-  --color-popover: var(--color-surface);
-  --color-popover-foreground: var(--color-foreground);
-  --color-muted: var(--color-surface-muted);
-  --color-muted-foreground: var(--color-foreground-muted);
-  --color-secondary: var(--color-surface-muted);
-  --color-secondary-foreground: var(--color-foreground);
+  --color-foreground-DEFAULT: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
   --color-destructive: var(--color-danger);
-  --color-destructive-foreground: var(--color-foreground-inverse);
-  /* Input borders read as a field edge, not a hairline — the plain border is
-   * too faint on white (design_improvement_plan.md §2.2). */
-  --color-input: var(--color-border-strong);
+  --color-destructive-foreground: var(--foreground-inverse);
+  --color-input: var(--input);
   --radius: var(--radius-md);
 
-  /* Application shell */
-  --color-sidebar: var(--color-navy-500);
-  --color-sidebar-foreground: var(--color-navy-50);
-  --color-sidebar-muted: var(--color-navy-200);
-  --color-sidebar-active: var(--color-primary-500);
-  --color-sidebar-active-foreground: #ffffff;
-  --color-sidebar-hover: var(--color-navy-400);
-  --color-sidebar-border: var(--color-navy-400);
+  /* Application shell (shadcn-admin sidebar tokens + legacy aliases) */
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --color-sidebar-muted: var(--sidebar-muted);
+  --color-sidebar-active: var(--sidebar-active);
+  --color-sidebar-active-foreground: var(--sidebar-active-foreground);
+  --color-sidebar-hover: var(--sidebar-hover);
 
   /* Focus ring */
-  --color-ring: var(--color-primary-500);
+  --color-ring: var(--ring);
 
   /* ---------------------------------------------------------------------
    * 3. Typography — Roboto  (plan.md §5.2)
@@ -283,12 +281,12 @@
   --text-display--font-weight: 600;
 
   /* ---------------------------------------------------------------------
-   * 4. Radius (Figma: 16 / 24)
+   * 4. Radius (aligned with shadcn-admin: 8px controls, 14px panels/cards)
    * ------------------------------------------------------------------- */
-  --radius-sm: 0.5rem; /* 8  — inputs, badges */
-  --radius-md: 0.75rem; /* 12 — buttons, table container */
-  --radius-lg: 1rem; /* 16 — cards, dialogs */
-  --radius-xl: 1.5rem; /* 24 — feature panels, login card */
+  --radius-sm: 0.375rem; /* 6 */
+  --radius-md: 0.5rem; /* 8  — buttons, inputs, sidebar items */
+  --radius-lg: 0.625rem; /* 10 — dialogs, popovers */
+  --radius-xl: 0.875rem; /* 14 — inset panel, cards, login card */
 
   /* ---------------------------------------------------------------------
    * 5. Elevation — flat by default, no decorative shadows on data surfaces
@@ -309,7 +307,7 @@
 }
 
 /* -----------------------------------------------------------------------
- * 7. Non-@theme variables (not utility-generating)
+ * 7. Non-@theme variables & Light/Dark Theme Tokens (shadcn-admin palette)
  * --------------------------------------------------------------------- */
 :root {
   --z-dropdown: 40;
@@ -317,4 +315,136 @@
   --z-drawer: 60;
   --z-dialog: 70;
   --z-toast: 80;
+
+  /* Light theme (shadcn-admin slate/white) */
+  --background: oklch(1 0 0);
+  --surface: oklch(1 0 0);
+  --surface-muted: oklch(0.968 0.007 247.896);
+  --surface-sunken: oklch(0.929 0.013 255.508);
+  --overlay: rgb(15 23 42 / 0.55);
+
+  --foreground: oklch(0.129 0.042 264.695);
+  --foreground-muted: oklch(0.554 0.046 257.417);
+  --foreground-subtle: #91949d;
+  --foreground-inverse: #ffffff;
+
+  --border: oklch(0.929 0.013 255.508);
+  --border-strong: #cdd4e0;
+  --border-focus: #2563eb;
+  --input: #cdd4e0;
+  --ring: oklch(0.704 0.04 256.788);
+
+  --primary: #2563eb;
+  --primary-hover: #225ad6;
+  --primary-active: #1a46a7;
+  --primary-soft: #e9effd;
+  --primary-foreground: #ffffff;
+
+  --accent: oklch(0.968 0.007 247.896);
+  --accent-soft: #ebf8fe;
+  --accent-foreground: oklch(0.208 0.042 265.755);
+
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.129 0.042 264.695);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.129 0.042 264.695);
+  --muted: oklch(0.968 0.007 247.896);
+  --muted-foreground: oklch(0.554 0.046 257.417);
+  --secondary: oklch(0.968 0.007 247.896);
+  --secondary-foreground: oklch(0.208 0.042 265.755);
+
+  --success-soft: #e6f7ef;
+  --success-foreground: #006236;
+  --warning-soft: #fff4e6;
+  --warning-foreground: #8b4d00;
+  --danger-soft: #ffede8;
+  --danger-foreground: #8c290d;
+  --info-soft: #ebf8fe;
+  --info-foreground: #1f6888;
+  --locked-soft: #f9effb;
+  --locked-foreground: #6a3376;
+  --neutral-soft: #eef1f6;
+  --neutral-foreground: #3f4555;
+
+  /* Sidebar (shadcn-admin light inset sidebar) */
+  --sidebar: oklch(0.976 0.004 247.858);
+  --sidebar-foreground: oklch(0.129 0.042 264.695);
+  --sidebar-primary: #2563eb;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: oklch(0.946 0.011 251.5);
+  --sidebar-accent-foreground: oklch(0.129 0.042 264.695);
+  --sidebar-border: oklch(0.929 0.013 255.508);
+  --sidebar-ring: oklch(0.704 0.04 256.788);
+
+  --sidebar-muted: oklch(0.554 0.046 257.417);
+  --sidebar-active: oklch(0.946 0.011 251.5);
+  --sidebar-active-foreground: oklch(0.129 0.042 264.695);
+  --sidebar-hover: oklch(0.968 0.007 247.896);
+}
+
+.dark {
+  /* Dark theme (shadcn-admin deep slate-navy) */
+  --background: oklch(0.129 0.042 264.695);
+  --surface: oklch(0.165 0.042 261.692);
+  --surface-muted: oklch(0.208 0.042 265.755);
+  --surface-sunken: oklch(0.1 0.036 264.695);
+  --overlay: rgb(2 6 23 / 0.75);
+
+  --foreground: oklch(0.984 0.003 247.858);
+  --foreground-muted: oklch(0.704 0.04 256.788);
+  --foreground-subtle: oklch(0.554 0.046 257.417);
+  --foreground-inverse: #ffffff;
+
+  --border: oklch(1 0 0 / 10%);
+  --border-strong: oklch(1 0 0 / 18%);
+  --border-focus: #5182ef;
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.551 0.027 264.364);
+
+  --primary: #3b82f6;
+  --primary-hover: #2563eb;
+  --primary-active: #1d4ed8;
+  --primary-soft: rgb(37 99 235 / 0.18);
+  --primary-foreground: #ffffff;
+
+  --accent: oklch(0.279 0.041 260.031);
+  --accent-soft: rgb(56 189 248 / 0.15);
+  --accent-foreground: oklch(0.984 0.003 247.858);
+
+  --card: oklch(0.165 0.042 261.692);
+  --card-foreground: oklch(0.984 0.003 247.858);
+  --popover: oklch(0.185 0.042 261.692);
+  --popover-foreground: oklch(0.984 0.003 247.858);
+  --muted: oklch(0.24 0.041 260.031);
+  --muted-foreground: oklch(0.704 0.04 256.788);
+  --secondary: oklch(0.24 0.041 260.031);
+  --secondary-foreground: oklch(0.984 0.003 247.858);
+
+  --success-soft: rgb(0 179 99 / 0.16);
+  --success-foreground: #8adcb7;
+  --warning-soft: rgb(252 140 0 / 0.16);
+  --warning-foreground: #feca8a;
+  --danger-soft: rgb(254 75 24 / 0.18);
+  --danger-foreground: #ffac95;
+  --info-soft: rgb(56 189 248 / 0.16);
+  --info-foreground: #a3e1fc;
+  --locked-soft: rgb(192 93 214 / 0.18);
+  --locked-foreground: #e2b4ec;
+  --neutral-soft: oklch(0.279 0.041 260.031);
+  --neutral-foreground: oklch(0.869 0.022 252.894);
+
+  /* Sidebar (shadcn-admin dark inset sidebar) */
+  --sidebar: oklch(0.129 0.042 264.695);
+  --sidebar-foreground: oklch(0.984 0.003 247.858);
+  --sidebar-primary: #3b82f6;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: oklch(0.24 0.041 260.031);
+  --sidebar-accent-foreground: oklch(0.984 0.003 247.858);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.551 0.027 264.364);
+
+  --sidebar-muted: oklch(0.704 0.04 256.788);
+  --sidebar-active: oklch(0.24 0.041 260.031);
+  --sidebar-active-foreground: oklch(0.984 0.003 247.858);
+  --sidebar-hover: oklch(0.208 0.042 265.755);
 }

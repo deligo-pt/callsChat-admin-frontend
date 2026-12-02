@@ -1,36 +1,13 @@
 import { AlertTriangle } from 'lucide-react'
 import type { FormEventHandler, ReactNode } from 'react'
 
+import { formLevelMessage } from '@/api/formErrors'
 import { CopyableId, DateTime } from '@/components/display'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
+import { Card, CardContent, CardFooter } from '@/components/ui/card'
 import { cn } from '@/lib/cn'
 import { useActorName } from '@/lib/hooks/useActorName'
-
-import { formLevelMessage } from '@/api/formErrors'
-
-/**
- * The one card chrome every settings section uses
- * (system_settings_plan.md §5.3).
- *
- * Built once, deliberately, because eight sections written independently would
- * end up with eight subtly different ideas of where the save button sits, when
- * it is disabled, and how a server rejection is shown. The page has to read as
- * one system.
- *
- * **Save is per card, never per page.** The API is four separate `PATCH`
- * routes; a single page-level save would have to fire four requests and could
- * half-succeed with no honest way to report which half. One card, one
- * endpoint, one button.
- */
 
 export interface SettingsCardProps {
   title: string
@@ -87,21 +64,31 @@ export function SettingsCard({
   const isReadOnly = !onSubmit
   const actorName = useActorName()(updatedBy)
 
-  const body = (
-    <>
-      <CardHeader>
-        {/*
-         * `asChild` so the card title is a real `h2`. The page has one `h1`
-         * (the PageHeader), and every section beneath it needs to sit in the
-         * document outline — otherwise a screen-reader user has no way to
-         * navigate between eight settings sections.
-         */}
-        <CardTitle asChild className="text-h3">
-          <h2>{title}</h2>
-        </CardTitle>
-        {description ? <CardDescription>{description}</CardDescription> : null}
-      </CardHeader>
+  const updatedMeta = (
+    <p className="min-w-0 text-caption text-foreground-muted">
+      {updatedAt ? (
+        <>
+          <span>Updated </span>
+          <DateTime value={updatedAt} className="text-caption" />
+          {updatedBy ? (
+            <>
+              {' by '}
+              {actorName ? (
+                <span className="font-medium text-foreground">{actorName}</span>
+              ) : (
+                <CopyableId value={updatedBy} maxLength={14} label="Updated by" />
+              )}
+            </>
+          ) : null}
+        </>
+      ) : (
+        <span>Not changed since this environment was set up.</span>
+      )}
+    </p>
+  )
 
+  const formContent = (
+    <div className="flex min-w-0 flex-1 flex-col gap-6">
       <CardContent className="space-y-4">
         {formError ? (
           <Alert variant="destructive">
@@ -118,50 +105,19 @@ export function SettingsCard({
           'sm:flex-row sm:items-center sm:justify-between',
         )}
       >
-        <p className="min-w-0 text-caption text-foreground-muted">
-          {updatedAt ? (
-            <>
-              <span>Updated </span>
-              <DateTime value={updatedAt} className="text-caption" />
-              {updatedBy ? (
-                <>
-                  {' by '}
-                  {/*
-                   * A bare admin ID is all the API returns for `updatedBy` — no
-                   * name, no email (system_settings_plan.md §8 O2). `useActorName`
-                   * resolves it where it can: from the signed-in admin, which
-                   * costs nothing and covers most rows, then from the staff
-                   * directory.
-                   *
-                   * ⚠️ The id remains the fallback, not an error state. An Admin
-                   * cannot read the staff directory at all, and the previous
-                   * behaviour — truncated and copyable, so a change can still be
-                   * traced — is exactly right when no name is available.
-                   */}
-                  {actorName ? (
-                    <span className="font-medium text-foreground">{actorName}</span>
-                  ) : (
-                    <CopyableId value={updatedBy} maxLength={14} label="Updated by" />
-                  )}
-                </>
-              ) : null}
-            </>
-          ) : (
-            <span>Not changed since this environment was set up.</span>
-          )}
+        <div className="min-w-0">
           {successMessage ? (
-            <span className="block text-success-foreground">{successMessage}</span>
-          ) : null}
-        </p>
+            <span className="block text-caption text-success-foreground">
+              {successMessage}
+            </span>
+          ) : (
+            <div className="@2xl:hidden">{updatedMeta}</div>
+          )}
+        </div>
 
         {isReadOnly ? (
           footerExtra
         ) : (
-          /*
-           * `flex-wrap`: with an extra action in `footerExtra` plus Discard
-           * and Save, the cluster is wider than a 360px card and pushed the
-           * page sideways (rate limiting, RL2).
-           */
           <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
             {footerExtra}
             {isDirty && onDiscard ? (
@@ -175,30 +131,30 @@ export function SettingsCard({
           </div>
         )}
       </CardFooter>
-    </>
+    </div>
   )
 
   return (
     <Card
-      className={cn(
-        tone === 'danger' && 'border-danger/40',
-        // Space for the sticky footer on mobile is the page's job, not ours.
-        className,
-      )}
+      className={cn('@container', tone === 'danger' && 'border-danger/40', className)}
     >
-      {isReadOnly ? (
-        body
-      ) : (
-        /*
-         * `flex flex-col gap-6` restates what `Card` already applies to its
-         * own children. Wrapping them in a form makes the form the only child,
-         * so the card's gap collapses and header, fields and footer end up
-         * touching each other.
-         */
-        <form onSubmit={onSubmit} noValidate className="flex flex-col gap-6">
-          {body}
-        </form>
-      )}
+      <div className="grid gap-6 @2xl:grid-cols-[minmax(220px,280px)_minmax(0,1fr)] @2xl:gap-0">
+        <div className="space-y-2 px-4 md:px-6 @2xl:border-r @2xl:border-border/60">
+          <h2 className="text-h4 font-semibold text-foreground">{title}</h2>
+          {description ? (
+            <p className="text-body text-foreground-muted">{description}</p>
+          ) : null}
+          <div className="hidden pt-2 @2xl:block">{updatedMeta}</div>
+        </div>
+
+        {isReadOnly ? (
+          formContent
+        ) : (
+          <form onSubmit={onSubmit} noValidate className="flex min-w-0 flex-col">
+            {formContent}
+          </form>
+        )}
+      </div>
     </Card>
   )
 }

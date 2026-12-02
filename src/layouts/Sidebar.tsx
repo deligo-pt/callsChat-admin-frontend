@@ -1,35 +1,72 @@
-import { ChevronDown, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
-import { useState } from 'react'
-import { NavLink, useLocation } from 'react-router'
+import {
+  ChevronRight,
+  ChevronsUpDown,
+  Gem,
+  Layers,
+  LogOut,
+  ShieldCheck,
+  Users,
+  type LucideIcon,
+} from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Link, NavLink, useLocation } from 'react-router'
 
-import { Button } from '@/components/ui/button'
+import { ROUTES } from '@/app/routes'
+import type { PermissionCheck } from '@/auth/permissions'
+import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { cn } from '@/lib/cn'
-import type { PermissionCheck } from '@/auth/permissions'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import {
+  Sidebar as SidebarPrimitive,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
+  SidebarRail,
+  useSidebar,
+} from '@/components/ui/sidebar'
 import { isProduction } from '@/env'
+import { cn } from '@/lib/cn'
 
 import {
   DESIGN_NAV_ITEM,
   NAV_SECTIONS,
   type NavChild,
   type NavItem,
+  type NavSection,
 } from './navigation'
+import { getInitials } from './userInitials'
 
-export interface SidebarProps {
-  /** Expanded (labels) vs rail (icons only). Ignored in drawer mode. */
-  collapsed: boolean
-  onToggleCollapsed: () => void
+export interface AppSidebarProps {
   can: PermissionCheck
-  /** Drawer mode renders labels regardless of `collapsed`. */
-  variant?: 'fixed' | 'drawer'
-  /** Called after navigation so the mobile drawer closes itself. */
-  onNavigate?: () => void
+  adminName: string
+  adminRole: string
+  onSignOut?: () => void
   className?: string
+}
+
+const SECTION_ICONS: Readonly<Record<string, LucideIcon>> = {
+  community: Users,
+  diamonds: Gem,
+  platform: Layers,
 }
 
 function isItemActive(item: NavItem, pathname: string): boolean {
@@ -42,42 +79,25 @@ function isChildActive(child: NavChild, pathname: string): boolean {
 }
 
 /**
- * Module navigation.
- *
- * plan.md §6.2 — three responsive modes:
- *   base–md : off-canvas drawer (rendered by AdminLayout inside a Sheet)
- *   lg      : 72px icon rail with tooltips
- *   xl+     : 264px expanded sidebar with grouped section labels
- *
- * Items the acting admin lacks permission for are omitted, and a section with
- * no visible items disappears entirely rather than leaving an empty heading.
+ * shadcn-admin style collapsible inset sidebar with category-wise
+ * collapsible parent dropdowns, icon-rail mode, and permission-filtered entries.
  */
 export function Sidebar({
-  collapsed,
-  onToggleCollapsed,
   can,
-  variant = 'fixed',
-  onNavigate,
+  adminName,
+  adminRole,
+  onSignOut,
   className,
-}: SidebarProps) {
+}: AppSidebarProps) {
   const { pathname } = useLocation()
-  const isDrawer = variant === 'drawer'
-  const showLabels = isDrawer || !collapsed
-
-  /**
-   * Open/closed overrides for parents that have sub-items.
-   *
-   * The *default* is derived from the route — a group holding the page you are
-   * looking at starts open, because leaving it shut would hide the very
-   * section on screen. This map records only what the operator has explicitly
-   * toggled, and their choice then wins until they toggle it back.
-   *
-   * Storing the open state outright would fight that: a group forced open
-   * because it is active could never be collapsed.
-   */
+  const { isMobile, setOpenMobile } = useSidebar()
   const [openOverrides, setOpenOverrides] = useState<Readonly<Record<string, boolean>>>(
     {},
   )
+
+  useEffect(() => {
+    setOpenMobile(false)
+  }, [pathname, setOpenMobile])
 
   function setOpen(key: string, open: boolean) {
     setOpenOverrides((current) => ({ ...current, [key]: open }))
@@ -88,269 +108,258 @@ export function Sidebar({
     items: section.items.filter((item) => !item.permission || can(item.permission)),
   })).filter((section) => section.items.length > 0)
 
-  function renderItem(item: NavItem) {
+  function handleNavigate() {
+    if (isMobile) {
+      setOpenMobile(false)
+    }
+  }
+
+  function renderDirectItem(item: NavItem) {
+    const active = isItemActive(item, pathname)
+    const Icon = item.icon
+
+    return (
+      <SidebarMenuItem key={item.to}>
+        <SidebarMenuButton asChild isActive={active} tooltip={item.label}>
+          <NavLink to={item.to} onClick={handleNavigate}>
+            <Icon />
+            <span>{item.label}</span>
+          </NavLink>
+        </SidebarMenuButton>
+      </SidebarMenuItem>
+    )
+  }
+
+  function renderParentItemWithChildren(item: NavItem) {
     const active = isItemActive(item, pathname)
     const Icon = item.icon
     const children = item.children?.filter(
       (child) => !child.permission || can(child.permission),
     )
-    const hasChildren = Boolean(children && children.length > 0)
-    // Route decides, unless the operator has said otherwise.
-    const expanded = hasChildren && (openOverrides[item.to] ?? active)
-
-    const link = (
-      <NavLink
-        to={item.to}
-        onClick={onNavigate}
-        aria-current={active ? 'page' : undefined}
-        className={cn(
-          'group flex items-center gap-3 rounded-md px-3 py-2 text-body transition-colors',
-          showLabels ? 'w-full' : 'w-11 justify-center px-0',
-          active
-            ? 'bg-sidebar-active text-body-strong text-sidebar-active-foreground'
-            : 'text-sidebar-muted hover:bg-sidebar-hover hover:text-sidebar-foreground',
-        )}
-      >
-        <Icon className="size-5 shrink-0" />
-        {showLabels ? <span className="flex-1 truncate">{item.label}</span> : null}
-        {!showLabels ? <span className="sr-only">{item.label}</span> : null}
-      </NavLink>
-    )
-
-    /**
-     * A parent with sub-items is a **toggle, not a link**.
-     *
-     * It opens the group on the first click and closes it on the next, which
-     * is what the row visibly promises: nothing else on screen moves, so
-     * navigating away from under the operator would be a surprise. The
-     * sections beneath it are the navigation targets.
-     *
-     * That also removes the button-inside-anchor problem the previous split
-     * row existed to work around — one control, one job.
-     */
-    const toggleClassName = cn(
-      'group flex items-center gap-3 rounded-md px-3 py-2 text-body transition-colors',
-      showLabels ? 'w-full' : 'w-11 justify-center px-0',
-      active
-        ? 'bg-sidebar-active text-body-strong text-sidebar-active-foreground'
-        : 'text-sidebar-muted hover:bg-sidebar-hover hover:text-sidebar-foreground',
-    )
-
-    const toggleBody = (
-      <>
-        <Icon className="size-5 shrink-0" />
-        {showLabels ? (
-          <>
-            <span className="flex-1 truncate text-left">{item.label}</span>
-            <ChevronDown
-              className={cn(
-                // Same 160ms as the panel, so the two move as one gesture.
-                'size-4 shrink-0 transition-transform duration-[160ms]',
-                expanded ? 'rotate-0' : '-rotate-90',
-              )}
-              aria-hidden="true"
-            />
-          </>
-        ) : (
-          <span className="sr-only">{item.label}</span>
-        )}
-      </>
-    )
-
-    /*
-     * The rail is 72px wide and cannot show a sub-menu. Rather than hiding the
-     * sections behind a hover flyout, opening a parent that has them expands
-     * the sidebar — asking for the sub-menu is a clear enough signal that the
-     * operator wants to see it.
-     */
-    const railToggle = (
-      <button
-        type="button"
-        onClick={() => {
-          onToggleCollapsed()
-          setOpen(item.to, true)
-        }}
-        className={toggleClassName}
-      >
-        {toggleBody}
-      </button>
-    )
-
-    if (showLabels) {
-      if (!hasChildren) return <li key={item.to}>{link}</li>
-
-      return (
-        <li key={item.to}>
-          {/*
-           * Radix owns the open state here so it can measure the panel and
-           * expose `--radix-collapsible-content-height` — `height: auto` is
-           * not animatable, and without that measurement the list would have
-           * to pop in and out. It also keeps the content mounted while it
-           * collapses, so the closing animation actually plays, and wires
-           * `aria-expanded` / `aria-controls` onto the trigger for free.
-           */}
-          <Collapsible open={expanded} onOpenChange={(next) => setOpen(item.to, next)}>
-            <CollapsibleTrigger className={toggleClassName}>
-              {toggleBody}
-            </CollapsibleTrigger>
-
-            <CollapsibleContent className="collapsible-panel">
-              <ul className="mt-1 ml-5 space-y-0.5 border-l border-sidebar-border pl-3">
-                {children?.map((child) => {
-                  const childActive = isChildActive(child, pathname)
-                  return (
-                    <li key={child.to}>
-                      <NavLink
-                        to={child.to}
-                        onClick={onNavigate}
-                        aria-current={childActive ? 'page' : undefined}
-                        className={cn(
-                          'flex items-center gap-2.5 rounded-md px-3 py-1.5 text-caption transition-colors',
-                          childActive
-                            ? 'font-medium text-sidebar-foreground'
-                            : 'text-sidebar-muted hover:bg-sidebar-hover hover:text-sidebar-foreground',
-                        )}
-                      >
-                        {/*
-                         * A filled dot marks the current section. It is not the
-                         * only cue — the label also brightens and gains weight —
-                         * because a colour difference alone is not an accessible
-                         * way to say "you are here".
-                         */}
-                        <span
-                          className={cn(
-                            'size-1.5 shrink-0 rounded-full ring-1 transition-colors',
-                            childActive
-                              ? 'bg-sidebar-active ring-sidebar-active'
-                              : 'bg-transparent ring-sidebar-muted',
-                          )}
-                          aria-hidden="true"
-                        />
-                        <span className="truncate">{child.label}</span>
-                      </NavLink>
-                    </li>
-                  )
-                })}
-              </ul>
-            </CollapsibleContent>
-          </Collapsible>
-        </li>
-      )
+    if (!children || children.length === 0) {
+      return renderDirectItem(item)
     }
 
-    // Icon rail — the label lives in a tooltip so the rail stays navigable.
+    const expanded = openOverrides[item.to] ?? active
+
     return (
-      <li key={item.to}>
-        <Tooltip>
-          <TooltipTrigger asChild>{hasChildren ? railToggle : link}</TooltipTrigger>
-          <TooltipContent side="right">{item.label}</TooltipContent>
-        </Tooltip>
-      </li>
+      <Collapsible
+        key={item.to}
+        asChild
+        open={expanded}
+        onOpenChange={(next) => setOpen(item.to, next)}
+        className="group/collapsible"
+      >
+        <SidebarMenuItem>
+          <CollapsibleTrigger asChild>
+            <SidebarMenuButton asChild isActive={active} tooltip={item.label}>
+              <NavLink to={item.to} onClick={handleNavigate}>
+                <Icon />
+                <span>{item.label}</span>
+                <ChevronRight
+                  className={cn(
+                    'ml-auto size-4 transition-transform duration-200',
+                    expanded && 'rotate-90',
+                  )}
+                />
+              </NavLink>
+            </SidebarMenuButton>
+          </CollapsibleTrigger>
+          <CollapsibleContent>
+            <SidebarMenuSub>
+              {children.map((child) => {
+                const childActive = isChildActive(child, pathname)
+                return (
+                  <SidebarMenuSubItem key={child.to}>
+                    <SidebarMenuSubButton asChild isActive={childActive}>
+                      <NavLink to={child.to} onClick={handleNavigate}>
+                        <span>{child.label}</span>
+                      </NavLink>
+                    </SidebarMenuSubButton>
+                  </SidebarMenuSubItem>
+                )
+              })}
+            </SidebarMenuSub>
+          </CollapsibleContent>
+        </SidebarMenuItem>
+      </Collapsible>
     )
   }
 
+  function renderCategoryDropdown(section: NavSection) {
+    const directItems = section.items.filter(
+      (item) => !item.children || item.children.length === 0,
+    )
+    const promotedItems = section.items.filter(
+      (item) => item.children && item.children.length > 0,
+    )
+
+    const anyDirectActive = directItems.some((item) => isItemActive(item, pathname))
+    const sectionKey = `section:${section.id}`
+    const expanded = openOverrides[sectionKey] ?? anyDirectActive
+    const CategoryIcon = SECTION_ICONS[section.id] ?? directItems[0]?.icon ?? Layers
+
+    return [
+      directItems.length > 0 ? (
+        <Collapsible
+          key={section.id}
+          asChild
+          open={expanded}
+          onOpenChange={(next) => setOpen(sectionKey, next)}
+          className="group/collapsible"
+        >
+          <SidebarMenuItem>
+            <CollapsibleTrigger asChild>
+              <SidebarMenuButton isActive={anyDirectActive} tooltip={section.label}>
+                <CategoryIcon />
+                <span>{section.label}</span>
+                <ChevronRight
+                  className={cn(
+                    'ml-auto size-4 transition-transform duration-200',
+                    expanded && 'rotate-90',
+                  )}
+                />
+              </SidebarMenuButton>
+            </CollapsibleTrigger>
+            <CollapsibleContent>
+              <SidebarMenuSub>
+                {directItems.map((item) => {
+                  const active = isItemActive(item, pathname)
+                  const Icon = item.icon
+                  return (
+                    <SidebarMenuSubItem key={item.to}>
+                      <SidebarMenuSubButton asChild isActive={active}>
+                        <NavLink to={item.to} onClick={handleNavigate}>
+                          <Icon className="size-3.5" />
+                          <span>{item.label}</span>
+                        </NavLink>
+                      </SidebarMenuSubButton>
+                    </SidebarMenuSubItem>
+                  )
+                })}
+              </SidebarMenuSub>
+            </CollapsibleContent>
+          </SidebarMenuItem>
+        </Collapsible>
+      ) : null,
+      ...promotedItems.map((item) => renderParentItemWithChildren(item)),
+    ]
+  }
+
+  const initials = getInitials(adminName)
+
   return (
-    <div
-      className={cn(
-        'flex h-full flex-col overflow-hidden',
-        // Vertical deepening + inner right-edge hairline — see globals.css.
-        'sidebar-surface',
-        /*
-         * The rail/expanded swap slides rather than jumping. Width is a layout
-         * property, so this reflows on every frame — acceptable for one
-         * element on a deliberate click, and the alternative (a transform)
-         * would leave the page content behind at the old width.
-         *
-         * `overflow-hidden` is part of the same fix, not decoration: expanding
-         * renders the labels at full size while the container is still 72px
-         * wide, and without clipping they wrap and reflow for the whole
-         * animation. Clipped, they are simply revealed as the width grows.
-         *
-         * Not applied in drawer mode: there the Sheet owns the entry
-         * animation, and a width transition on top of it would fight the slide.
-         */
-        !isDrawer && 'transition-[width] duration-[200ms] ease-out',
-        isDrawer ? 'w-full' : showLabels ? 'w-sidebar' : 'w-sidebar-rail',
-        className,
-      )}
-    >
-      {/* Brand */}
-      <div
-        className={cn(
-          'flex h-topbar shrink-0 items-center border-b border-sidebar-border',
-          showLabels ? 'justify-between px-4' : 'justify-center px-2',
-        )}
-      >
-        {showLabels ? (
-          <span className="flex min-w-0 items-center gap-2">
-            {/*
-             * Decorative — the wordmark beside it already names the product.
-             *
-             * `logo-mark.png`, not `logo.png`: the supplied asset has a solid
-             * white background, which renders as a white tile on the navy
-             * sidebar. The mark is the same artwork with the surround made
-             * transparent and the margin trimmed; the white speech bubble
-             * inside it is deliberately kept.
-             */}
-            <img
-              src="/logo-mark.png"
-              alt=""
-              aria-hidden="true"
-              width={28}
-              height={28}
-              className="size-7 shrink-0 object-contain"
-            />
-            <span className="truncate text-h4 text-sidebar-foreground">
-              CallsChat<span className="font-normal text-sidebar-muted"> Admin</span>
-            </span>
-          </span>
-        ) : null}
-
-        {!isDrawer ? (
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            onClick={onToggleCollapsed}
-            aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'}
-            className="text-sidebar-muted hover:bg-sidebar-hover hover:text-sidebar-foreground"
-          >
-            {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
-          </Button>
-        ) : null}
-      </div>
-
-      {/* Sections */}
-      <nav aria-label="Modules" className="flex-1 scroll-x overflow-y-auto px-2 py-4">
-        {sections.map((section) => (
-          <div key={section.id} className="mb-4 last:mb-0">
-            {showLabels ? (
-              <p className="px-3 pb-1.5 text-overline text-sidebar-muted uppercase">
-                {section.label}
-              </p>
-            ) : (
-              <div
-                className="mx-auto mb-2 h-px w-6 bg-sidebar-border"
-                aria-hidden="true"
-              />
-            )}
-            <ul
-              className={cn('space-y-1', !showLabels && 'flex flex-col items-center')}
+    <SidebarPrimitive collapsible="icon" variant="inset" className={className}>
+      <SidebarHeader>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              size="lg"
+              asChild
+              className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
             >
-              {section.items.map(renderItem)}
-            </ul>
-          </div>
-        ))}
+              <Link to={ROUTES.dashboard} onClick={handleNavigate}>
+                <div className="flex aspect-square size-8 items-center justify-center rounded-lg border border-border bg-card shadow-xs">
+                  <img
+                    src="/logo-mark.png"
+                    alt=""
+                    aria-hidden="true"
+                    className="size-6 object-contain"
+                  />
+                </div>
+                <div className="grid flex-1 text-left text-body leading-tight">
+                  <span className="truncate font-semibold">CallsChat</span>
+                  <span className="truncate text-caption text-sidebar-foreground/70">
+                    Admin Console
+                  </span>
+                </div>
+              </Link>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarHeader>
+
+      <SidebarContent>
+        <SidebarGroup>
+          <SidebarGroupLabel>General</SidebarGroupLabel>
+          <SidebarMenu>
+            {sections.map((section) =>
+              section.items.length === 1
+                ? renderDirectItem(section.items[0]!)
+                : renderCategoryDropdown(section),
+            )}
+          </SidebarMenu>
+        </SidebarGroup>
 
         {!isProduction ? (
-          <div className="mt-4 border-t border-sidebar-border pt-4">
-            <ul
-              className={cn('space-y-1', !showLabels && 'flex flex-col items-center')}
-            >
-              {renderItem(DESIGN_NAV_ITEM)}
-            </ul>
-          </div>
+          <SidebarGroup>
+            <SidebarGroupLabel>Developer</SidebarGroupLabel>
+            <SidebarMenu>{renderDirectItem(DESIGN_NAV_ITEM)}</SidebarMenu>
+          </SidebarGroup>
         ) : null}
-      </nav>
-    </div>
+      </SidebarContent>
+
+      <SidebarFooter>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <SidebarMenuButton
+                  size="lg"
+                  className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
+                >
+                  <Avatar className="size-8 rounded-lg">
+                    <AvatarFallback className="rounded-lg bg-sidebar-accent text-caption font-semibold text-sidebar-accent-foreground">
+                      {initials}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="grid flex-1 text-left text-body leading-tight">
+                    <span className="truncate font-semibold">{adminName}</span>
+                    <span className="truncate text-caption text-sidebar-foreground/70">
+                      {adminRole || 'Administrator'}
+                    </span>
+                  </div>
+                  <ChevronsUpDown className="ml-auto size-4" />
+                </SidebarMenuButton>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                className="w-(--radix-dropdown-menu-trigger-width) min-w-56 rounded-lg"
+                side={isMobile ? 'bottom' : 'right'}
+                align="end"
+                sideOffset={4}
+              >
+                <DropdownMenuLabel className="p-0 font-normal">
+                  <div className="flex items-center gap-2 px-1 py-1.5 text-left text-body">
+                    <Avatar className="size-8 rounded-lg">
+                      <AvatarFallback className="rounded-lg">{initials}</AvatarFallback>
+                    </Avatar>
+                    <div className="grid flex-1 text-left text-body leading-tight">
+                      <span className="truncate font-semibold">{adminName}</span>
+                      <span className="truncate text-caption text-foreground-muted">
+                        {adminRole || 'Administrator'}
+                      </span>
+                    </div>
+                  </div>
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem asChild>
+                  <Link to={ROUTES.account} onClick={handleNavigate}>
+                    <ShieldCheck />
+                    Account &amp; security
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem {...(onSignOut ? { onSelect: onSignOut } : {})}>
+                  <LogOut />
+                  Sign out
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarFooter>
+
+      <SidebarRail />
+    </SidebarPrimitive>
   )
 }

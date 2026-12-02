@@ -248,7 +248,7 @@ export function EmojiPacksPage() {
           }
         />
       ) : (
-        <ol className="space-y-4" aria-label="Emoji packs">
+        <ol className="space-y-8" aria-label="Emoji packs">
           {packs.map((pack, index) => (
             <PackSection
               key={pack.id}
@@ -366,14 +366,13 @@ function PackSection({
   const headingId = `emoji-pack-${pack.id}`
 
   return (
-    <li
-      className={cn(
-        'rounded-lg border border-border bg-surface',
-        !isActive(pack) && 'border-dashed',
-      )}
-      aria-labelledby={headingId}
-    >
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
+    <li className="space-y-3" aria-labelledby={headingId}>
+      <div
+        className={cn(
+          'flex flex-wrap items-center justify-between gap-3 border-b border-border pb-2.5',
+          !isActive(pack) && 'border-dashed',
+        )}
+      >
         <div className="flex min-w-0 items-center gap-3">
           <CatalogAsset value={pack.coverUrl} className="size-10" />
           <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -411,19 +410,22 @@ function PackSection({
       </div>
 
       {!isActive(pack) ? (
-        <p className="border-b border-border px-4 py-2 text-caption text-foreground-muted">
+        <p className="text-caption text-foreground-muted">
           This pack is inactive, so none of its emojis are shown in the apps.
         </p>
       ) : null}
 
       {shown.length === 0 ? (
-        <p className="px-4 py-4 text-body text-foreground-muted">
+        <p className="py-3 text-body text-foreground-muted">
           {all.length === 0
             ? 'No emojis in this pack yet.'
             : `No ${view === 'active' ? 'active' : 'inactive'} emojis in this pack.`}
         </p>
       ) : (
-        <ol className="divide-y divide-border" aria-label={`Emojis in ${name}`}>
+        <ol
+          className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
+          aria-label={`Emojis in ${name}`}
+        >
           {shown.map((emoji, index) => (
             <EmojiRow
               key={emoji.id}
@@ -467,44 +469,55 @@ function EmojiRow({
 
   return (
     <li
-      className="flex items-center gap-3 px-4 py-2.5"
+      className={cn(
+        'flex flex-col justify-between gap-2.5 rounded-lg border border-border/70 p-3 transition-colors hover:bg-surface-muted/40',
+        !isActive(emoji) && 'border-dashed opacity-75',
+      )}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
+      onMouseEnter={() => setFocused(true)}
+      onMouseLeave={() => setFocused(false)}
     >
-      <CatalogAsset value={emoji.fileUrl} active={focused} className="size-11" />
-      <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="line-clamp-2 font-medium wrap-anywhere" title={name}>
+      <div className="order-2 min-w-0 space-y-1">
+        <p className="truncate font-medium text-foreground" title={name}>
           {name}
+        </p>
+        <code className="block truncate font-mono text-caption text-foreground-muted">
+          {emoji.shortcode || '—'}
+        </code>
+      </div>
+
+      <div className="order-1 flex items-start justify-between gap-2">
+        <CatalogAsset value={emoji.fileUrl} active={focused} className="size-12" />
+        <div className="flex shrink-0 items-center gap-0.5">
+          {mayReorder ? (
+            <MoveButtons
+              name={name}
+              first={first}
+              last={last}
+              busy={busy}
+              onMove={onMove}
+            />
+          ) : null}
+          <RowMenu label={`Actions for ${name}`}>
+            <DropdownMenuItem onSelect={onEdit}>Edit</DropdownMenuItem>
+            <DropdownMenuItem onSelect={onToggle}>
+              {isActive(emoji) ? 'Deactivate' : 'Reactivate'}
+            </DropdownMenuItem>
+          </RowMenu>
+        </div>
+      </div>
+
+      <div className="order-3 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2">
+        <span className="text-caption text-foreground-muted">
+          {emoji.type === 'STATIC'
+            ? 'Static'
+            : emoji.type === 'ANIMATED'
+              ? 'Animated'
+              : emoji.type || ''}
         </span>
-        <span className="flex flex-wrap items-center gap-2">
-          <code className="font-mono text-caption text-foreground-muted">
-            {emoji.shortcode || '—'}
-          </code>
-          <span className="text-caption text-foreground-muted">
-            {emoji.type === 'STATIC'
-              ? 'Static'
-              : emoji.type === 'ANIMATED'
-                ? 'Animated'
-                : emoji.type || ''}
-          </span>
-          <ActiveBadge active={isActive(emoji)} />
-        </span>
-      </span>
-      {mayReorder ? (
-        <MoveButtons
-          name={name}
-          first={first}
-          last={last}
-          busy={busy}
-          onMove={onMove}
-        />
-      ) : null}
-      <RowMenu label={`Actions for ${name}`}>
-        <DropdownMenuItem onSelect={onEdit}>Edit</DropdownMenuItem>
-        <DropdownMenuItem onSelect={onToggle}>
-          {isActive(emoji) ? 'Deactivate' : 'Reactivate'}
-        </DropdownMenuItem>
-      </RowMenu>
+        <ActiveBadge active={isActive(emoji)} />
+      </div>
     </li>
   )
 }
