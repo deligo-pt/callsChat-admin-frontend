@@ -113,6 +113,22 @@ export const queryKeys = {
     stats: () => ['app-releases', 'stats'] as const,
   },
 
+  /**
+   * Commission & fees (plan.md PF0). A publish changes the current config,
+   * the history and the dashboard's rates card, so writes invalidate
+   * `economy.all` plus `dashboard.economyRates()` (plan.md D5).
+   */
+  economy: {
+    all: ['economy'] as const,
+    config: () => ['economy', 'config'] as const,
+    version: (version: number) => ['economy', 'version', version] as const,
+    history: (params?: ListParams) => ['economy', 'history', params ?? {}] as const,
+    feeRules: () => ['economy', 'fee-rules'] as const,
+    overrides: (params?: ListParams) => ['economy', 'overrides', params ?? {}] as const,
+    report: (range: { startDate?: string; endDate?: string }) =>
+      ['economy', 'report', range] as const,
+  },
+
   /** Admin dashboard (plan.md DB0). Read-only, so no list/detail split. */
   dashboard: {
     all: ['dashboard'] as const,

@@ -145,6 +145,11 @@ const LiveStreamsPage = lazy(() =>
     default: m.LiveStreamsPage,
   })),
 )
+const CommissionFeesPage = lazy(() =>
+  import('@/features/commission/CommissionFeesPage').then((m) => ({
+    default: m.CommissionFeesPage,
+  })),
+)
 const AppReleasesPage = lazy(() =>
   import('@/features/appReleases/AppReleasesPage').then((m) => ({
     default: m.AppReleasesPage,
@@ -563,6 +568,21 @@ const moduleRoutes: RouteObject[] = [
    * App Releases (plan.md AR0). `releases.view` — ADMIN and SUPER_ADMIN.
    * Uploading, editing and promoting check `releases.manage` inside the page.
    */
+  /*
+   * Commission & fees (Commission plan.md PF1). `economy.view` — ADMIN and up;
+   * every change checks `economy.manage` (SUPER_ADMIN) inside the page.
+   */
+  {
+    path: ROUTES.commissionFees,
+    element: (
+      <RequirePermission
+        permission={PERMISSIONS.economyView}
+        resource="commission and fees"
+      >
+        {suspended(<CommissionFeesPage />)}
+      </RequirePermission>
+    ),
+  },
   {
     path: ROUTES.appReleases,
     element: (

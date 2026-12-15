@@ -3,6 +3,7 @@ import { appReleaseHandlers } from './appReleases'
 import { authHandlers } from './auth'
 import { bootstrapHandlers } from './bootstrap'
 import { catalogHandlers } from './catalog'
+import { commissionHandlers } from './commission'
 import { feedbackHandlers } from './feedback'
 import { hostHandlers } from './hosts'
 import { dashboardHandlers } from './dashboard'
@@ -53,6 +54,8 @@ export const handlers = [
    * routes in front of anything generic that is added later.
    */
   ...hostHandlers,
+  /* Commission & fees (plan.md PF0) — `/admin/economy/*`; `GET /rates` stays in the dashboard mock. */
+  ...commissionHandlers,
   /* Live rooms (plan.md L0) — also under `/admin/live/*`, also before the generic handlers. */
   ...liveRoomHandlers,
   /* Host withdrawals (plan.md W0) — `/stats` and `/settings` before any `/:id`. */
