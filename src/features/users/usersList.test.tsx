@@ -138,18 +138,22 @@ describe('restrictions as the list sends them', () => {
   })
 })
 
+/* The list's own requests — not the per-tab counts, which ask for one row. */
+const listQueries = () => userQueries.filter((query) => query['limit'] !== '1')
+
 describe('the restrictions filter', () => {
-  it('drops "no restrictions" from a link, because the API inverts it', async () => {
+  it('sends "no restrictions", which works on staging since 22 Dec 2026', async () => {
+    /* It used to be dropped: the API read `false` as "has some" (plan.md Part 2, O3). */
     renderAt('/users?hasRestrictions=false')
     await found()
-    expect(userQueries.at(-1)).not.toHaveProperty('hasRestrictions')
-    expect(screen.queryByText('Restrictions:')).toBeNull()
+    expect(listQueries().at(-1)).toMatchObject({ hasRestrictions: 'false' })
+    expect(screen.getByText('Restrictions:')).toBeInTheDocument()
   })
 
   it('still sends "has restrictions"', async () => {
     renderAt('/users?hasRestrictions=true')
     await found()
-    expect(userQueries.at(-1)).toMatchObject({ hasRestrictions: 'true' })
+    expect(listQueries().at(-1)).toMatchObject({ hasRestrictions: 'true' })
   })
 })
 

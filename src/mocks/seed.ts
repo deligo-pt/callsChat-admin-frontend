@@ -19,6 +19,12 @@ import { CAPABILITY_VALUES } from '@/types/identity'
 import { createRandom } from './random'
 
 const rng = createRandom(20260819)
+/*
+ * A SECOND stream for the Users-split fields (plan.md Part 2, U0). Drawing them
+ * from `rng` would shift every value generated after the users — wallets,
+ * withdrawals, audit rows — and break the tests that pin those.
+ */
+const contactRng = createRandom(20261222)
 
 /* -------------------------------------------------------------------------
  * Name pools — synthetic only. plan.md §3.1: nothing here is real user data,
@@ -102,6 +108,66 @@ const DIAL_CODES: Record<string, string> = {
   FR: '+33',
   ES: '+34',
   TR: '+90',
+}
+
+/** `GET /admin/users` sends a country NAME, not a code (measured 22 Dec 2026). */
+const COUNTRY_NAMES: Record<string, string> = {
+  BD: 'Bangladesh',
+  DE: 'Germany',
+  BR: 'Brazil',
+  JP: 'Japan',
+  NG: 'Nigeria',
+  IT: 'Italy',
+  US: 'United States',
+  GB: 'United Kingdom',
+  IN: 'India',
+  FR: 'France',
+  ES: 'Spain',
+  TR: 'Turkey',
+}
+
+/** Demo companies. Invented names, no real businesses. */
+const COMPANY_WORDS = [
+  'Padma',
+  'Meghna',
+  'Sundar',
+  'Lalbagh',
+  'Kornofuli',
+  'Shapla',
+  'Nodi',
+  'Bonolota',
+  'Aakash',
+  'Shonali',
+]
+const COMPANY_KINDS = ['Traders', 'Tech', 'Foods', 'Studio', 'Logistics', 'Textiles']
+const BUSINESS_CATEGORIES = [
+  'Technology',
+  'Retail',
+  'Food & Drink',
+  'Services',
+  'Media',
+]
+
+/** A Bangladeshi mobile in E.164: +880 1[3-9]XXXXXXXX. */
+function bdMobile(): string {
+  return `+8801${contactRng.int(3, 9)}${contactRng.int(10_000_000, 99_999_999)}`
+}
+
+function businessInfoFor(index: number) {
+  const company = `${contactRng.pick(COMPANY_WORDS)} ${contactRng.pick(COMPANY_KINDS)}`
+  const handle = `${company.toLowerCase().replace(/\s+/g, '-')}-${index}`
+  /* Staging leaves both empty on every business today; the demo fills about half. */
+  const hasPhone = contactRng.bool(0.5)
+  const hasEmail = contactRng.bool(0.5)
+  return {
+    companyName: company,
+    businessHandle: handle,
+    category: contactRng.pick(BUSINESS_CATEGORIES),
+    industry: contactRng.bool(0.5) ? 'Software' : null,
+    businessEmail: hasEmail ? `hello@${handle}.example.com` : null,
+    businessPhone: hasPhone ? bdMobile() : null,
+    isVerified: contactRng.bool(0.3),
+  }
 }
 
 const CLUB_TOPICS = [
@@ -189,12 +255,15 @@ function legacyStatus(
   return status === 'SUSPENDED' || status === 'BANNED' ? status : 'ACTIVE'
 }
 
-export const users: SeedUser[] = Array.from({ length: 500 }, (_, index) => {
+const baseUsers: SeedUser[] = Array.from({ length: 500 }, (_, index) => {
   const country = rng.pick(COUNTRIES)
   const status = seedStatus()
   const isHost = rng.bool(0.18)
   const name = fullName()
-  const phone = `${DIAL_CODES[country] ?? '+1'}${rng.int(700000000, 799999999)}`
+  const drawnPhone = `${DIAL_CODES[country] ?? '+1'}${rng.int(700000000, 799999999)}`
+  /* Real-shaped BD mobiles (the panel's search accepts `+880…` and `01…`). */
+  const bdPhone = bdMobile()
+  const phone = country === 'BD' ? bdPhone : drawnPhone
   const handle = name.toLowerCase().replace(/\s+/g, '.')
 
   const restrictionCount = status === 'ACTIVE' && rng.bool(0.14) ? rng.int(1, 3) : 0
@@ -209,9 +278,15 @@ export const users: SeedUser[] = Array.from({ length: 500 }, (_, index) => {
     /* The API returns both; the UI is expected to render only the masked one. */
     phone,
     phoneMasked: maskPhone(phone),
+    phoneVerified: contactRng.bool(0.9),
+    isVerified: contactRng.bool(0.2),
+    country: contactRng.bool(0.85) ? (COUNTRY_NAMES[country] ?? null) : null,
     role: 'USER',
     status,
+    /* Drawn here, in its original place in `rng`'s order. */
     accountType: rng.bool(0.12) ? 'BUSINESS' : 'PERSONAL',
+    /* Filled in below, once `accountType` is known. */
+    businessInfo: null,
     isHost,
     activeRestrictions: Array.from(
       { length: restrictionCount },
@@ -229,6 +304,11 @@ export const users: SeedUser[] = Array.from({ length: 500 }, (_, index) => {
     },
   } satisfies SeedUser
 })
+
+export const users: SeedUser[] = baseUsers.map((user, index) => ({
+  ...user,
+  businessInfo: user.accountType === 'BUSINESS' ? businessInfoFor(index) : null,
+}))
 
 const hostUsers = users.filter((user) => user.isHost)
 

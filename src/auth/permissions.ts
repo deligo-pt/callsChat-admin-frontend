@@ -60,7 +60,16 @@ export const PERMISSIONS = {
   liveListen: 'live.listen',
 
   analyticsView: 'analytics.view',
+  /** Withdrawals CSV. User contact export has its own key below. */
   exportData: 'export_data',
+  /**
+   * `GET /admin/users/export` — full phone numbers and emails (plan.md Part 2,
+   * E4). The server requires `USER_EXPORT`, which a Super Admin always has and
+   * may grant to staff. **Super Admin only by role:** the panel can't see a
+   * staff member's grants until `/admin/auth/me` returns them, and showing
+   * every ADMIN a button the server refuses is the lie this file avoids.
+   */
+  usersExport: 'users.export',
 
   notificationsSend: 'notifications.send',
   notificationsBroadcast: 'notifications.broadcast',

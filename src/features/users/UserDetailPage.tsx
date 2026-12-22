@@ -10,6 +10,7 @@ import {
   CopyableId,
   DateTime,
   PageHeader,
+  PhoneNumber,
   RecordHeader,
   StatusBadge,
 } from '@/components/display'
@@ -91,8 +92,12 @@ function Header({ user }: { user: UserDetail }) {
         <>
           {identity.username ? <span>@{identity.username}</span> : null}
           <CopyableId value={identity.id} label="User ID" maxLength={16} />
-          {identity.phoneMasked ? (
-            <span className="tabular whitespace-nowrap">{identity.phoneMasked}</span>
+          {/* In full, with call and copy (plan.md Part 2, E2). */}
+          {identity.phone ? (
+            <PhoneNumber
+              value={identity.phone}
+              verified={user.overview.phoneVerified}
+            />
           ) : null}
           <span>{humaniseEnum(identity.accountType)}</span>
           <span>

@@ -62,7 +62,7 @@ describe('MODULE_PERMISSIONS', () => {
       'DATABASE_BACKUP',
       'SMS_GATEWAY_EDIT',
     ])
-    expect(GRANTABLE_MODULE_PERMISSIONS).toHaveLength(6)
+    expect(GRANTABLE_MODULE_PERMISSIONS).toHaveLength(7)
   })
 
   it('describes SYSTEM_SETTINGS_EDIT as read and change, not edit', () => {

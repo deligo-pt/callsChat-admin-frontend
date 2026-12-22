@@ -19,6 +19,8 @@ export interface QueryConfig<TRow> {
   readonly sortFields?: readonly string[]
   /** Exact-match filters, keyed by query parameter name. */
   readonly filters?: Readonly<Record<string, (row: TRow, value: string) => boolean>>
+  /** Page-size ceiling. The API's 100 by default; an export passes the whole set. */
+  readonly maxLimit?: number
 }
 
 function readNumber(url: URL, key: string, fallback: number): number {
@@ -77,7 +79,7 @@ export function queryCollection<TRow extends object>(
 
   // Pagination
   const total = result.length
-  const limit = Math.min(readNumber(url, 'limit', 25), MAX_PAGE_SIZE)
+  const limit = Math.min(readNumber(url, 'limit', 25), config.maxLimit ?? MAX_PAGE_SIZE)
   const totalPages = Math.max(1, Math.ceil(total / limit))
   const page = Math.min(readNumber(url, 'page', 1), totalPages)
   const start = (page - 1) * limit

@@ -17,6 +17,7 @@ import {
   users,
   wallets,
 } from '../seed'
+import { currentMockAdmin } from './auth'
 import { API_PREFIX, applyScenario, errorResponse, isEmptyScenario } from './shared'
 
 /**
@@ -95,6 +96,134 @@ function detailHandler<TRow extends { id: string }>(
   })
 }
 
+/* ------------------------------------------------------------------ *
+ * Users directory query (plan.md Part 2, U0) — as staging behaves on
+ * 22 Dec 2026, shared by the list and the export so the two never drift.
+ * ------------------------------------------------------------------ */
+
+type SeedUserRow = (typeof users)[number]
+
+/** `YYYY-MM-DD` is a UTC day (`createdTo` inclusive to 23:59:59.999Z), or a full ISO time. */
+function dayBound(value: string, end: boolean): number {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value))
+    return Date.parse(`${value}T${end ? '23:59:59.999' : '00:00:00.000'}Z`)
+  return Date.parse(value)
+}
+
+/**
+ * Staging's search: name, username, email, id, company, business email/phone
+ * and handle by substring; a phone only by the WHOLE number, `+880…` or the
+ * local `01…` (the last four digits find nothing). `@handle` finds nothing
+ * either — the handle is stored without the `@` (O1).
+ */
+function matchesUserSearch(row: SeedUserRow, raw: string): boolean {
+  const q = raw.trim().toLowerCase()
+  if (!q) return true
+  const info = row.businessInfo
+  const text = [
+    row.id,
+    row.displayName,
+    row.username,
+    row.email,
+    info?.companyName,
+    info?.businessEmail,
+    info?.businessPhone,
+    info?.businessHandle,
+  ]
+  if (text.some((value) => value?.toLowerCase().includes(q))) return true
+  const phone = row.phone ?? ''
+  const local = phone.startsWith('+880') ? `0${phone.slice(4)}` : null
+  return q === phone || (local !== null && q === local)
+}
+
+const bool = (value: boolean | undefined | null, wanted: string) =>
+  String(Boolean(value)) === wanted
+
+const USER_QUERY: QueryConfig<SeedUserRow> = {
+  sortFields: ['createdAt', 'displayName', 'status', 'lastActiveAt'],
+  filters: {
+    search: matchesUserSearch,
+    status: (row, value) => row.status === value,
+    role: (row, value) => row.role === value,
+    accountType: (row, value) => value === 'ALL' || row.accountType === value,
+    /* Fixed on staging: `false` now means "none" (O3 — not yet provable live). */
+    hasRestrictions: (row, value) => bool(row.activeRestrictions.length > 0, value),
+    phoneVerified: (row, value) => bool(row.phoneVerified, value),
+    isVerified: (row, value) => bool(row.isVerified, value),
+    country: (row, value) => (row.country ?? '').toLowerCase() === value.toLowerCase(),
+    createdFrom: (row, value) => Date.parse(row.createdAt) >= dayBound(value, false),
+    createdTo: (row, value) => Date.parse(row.createdAt) <= dayBound(value, true),
+  },
+}
+
+/** The 18 export columns, in staging's order (doc §5). */
+const EXPORT_COLUMNS = [
+  'id',
+  'displayName',
+  'username',
+  'phone',
+  'phoneVerified',
+  'email',
+  'country',
+  'accountType',
+  'status',
+  'isVerified',
+  'companyName',
+  'businessHandle',
+  'businessPhone',
+  'businessEmail',
+  'isVerifiedBusiness',
+  'activeRestrictions',
+  'createdAt',
+  'lastActiveAt',
+] as const
+
+function exportRow(row: SeedUserRow): Record<(typeof EXPORT_COLUMNS)[number], unknown> {
+  const info = row.businessInfo
+  return {
+    id: row.id,
+    displayName: row.displayName,
+    username: row.username,
+    phone: row.phone,
+    phoneVerified: Boolean(row.phoneVerified),
+    email: row.email,
+    country: row.country ?? null,
+    accountType: row.accountType,
+    status: row.status,
+    isVerified: Boolean(row.isVerified),
+    companyName: info?.companyName ?? null,
+    businessHandle: info?.businessHandle ?? null,
+    businessPhone: info?.businessPhone ?? null,
+    businessEmail: info?.businessEmail ?? null,
+    isVerifiedBusiness: Boolean(info?.isVerified),
+    activeRestrictions: row.activeRestrictions
+      .map((entry) => restrictionOf(entry).capability)
+      .join('|'),
+    createdAt: row.createdAt,
+    lastActiveAt: row.lastActiveAt,
+  }
+}
+
+/** `USER_EXPORT` — a Super Admin always; the mock grants no staff member it. */
+function exportGuard(): Response | null {
+  const admin = currentMockAdmin()
+  if (!admin)
+    return errorResponse(
+      401,
+      'UNAUTHORIZED',
+      'Missing or malformed Authorization token',
+    )
+  if (admin.role !== 'SUPER_ADMIN')
+    return errorResponse(
+      403,
+      'FORBIDDEN',
+      "Missing required module permission 'USER_EXPORT'",
+    )
+  return null
+}
+
+const ACCOUNT_TYPES = ['PERSONAL', 'BUSINESS', 'ALL']
+
 export const resourceHandlers = [
   /* ---------------------------------------------------------------- Users */
   /*
@@ -103,38 +232,27 @@ export const resourceHandlers = [
    * `restrictionType` are deliberately absent so the mock cannot make a
    * filter appear to work that would silently no-op in production.
    */
-  listHandler(
-    '/admin/users',
-    users,
-    {
-      searchFields: ['id', 'displayName', 'username', 'email'],
-      sortFields: ['createdAt', 'displayName', 'status', 'lastActiveAt'],
-      filters: {
-        status: (row, value) => row.status === value,
-        role: (row, value) => row.role === value,
-        accountType: (row, value) => row.accountType === value,
-        /* Live: any non-empty value — `false` included — means "has some". */
-        hasRestrictions: (row) => row.activeRestrictions.length > 0,
-      },
-    },
-    (user) => ({
-      ...user,
-      /*
-       * Live since 2026-11-01: each restriction is a record, not the bare
-       * capability the seed stores (types/identity.ts, `listRestrictionSchema`).
-       */
-      activeRestrictions: user.activeRestrictions.map((entry, index) => {
-        const { capability } = restrictionOf(entry)
-        return {
-          id: `rst_${user.id}_${index}`,
-          capability,
-          reason: 'Repeated unsolicited gifting reports',
-          startsAt: user.lastActiveAt,
-          expiresAt: null,
-        }
-      }),
+  /*
+   * plan.md Part 2, U0: mirrors staging on 22 Dec 2026 — every filter the
+   * doc lists now works except `isHost` (always false live, so absent here).
+   */
+  listHandler('/admin/users', users, USER_QUERY, (user) => ({
+    ...user,
+    /*
+     * Live since 2026-11-01: each restriction is a record, not the bare
+     * capability the seed stores (types/identity.ts, `listRestrictionSchema`).
+     */
+    activeRestrictions: user.activeRestrictions.map((entry, index) => {
+      const { capability } = restrictionOf(entry)
+      return {
+        id: `rst_${user.id}_${index}`,
+        capability,
+        reason: 'Repeated unsolicited gifting reports',
+        startsAt: user.lastActiveAt,
+        expiresAt: null,
+      }
     }),
-  ),
+  })),
   /*
    * `GET /admin/users/export` — real CSV, honouring the SAME filters as the
    * list, exactly as the live endpoint does. Returning JSON here would leave
@@ -148,6 +266,9 @@ export const resourceHandlers = [
     const scenario = await applyScenario()
     if (scenario) return scenario
 
+    const denied = exportGuard()
+    if (denied) return denied
+
     const url = new URL(request.url)
     const format = url.searchParams.get('format') ?? 'csv'
     if (!['csv', 'json'].includes(format)) {
@@ -157,62 +278,51 @@ export const resourceHandlers = [
         `querystring/format Invalid enum value. Expected 'csv' | 'json', received '${format}'`,
       )
     }
+    const accountType = url.searchParams.get('accountType')
+    if (accountType && !ACCOUNT_TYPES.includes(accountType)) {
+      return errorResponse(
+        400,
+        'FST_ERR_VALIDATION',
+        `querystring/accountType Invalid enum value. Expected 'PERSONAL' | 'BUSINESS' | 'ALL', received '${accountType}'`,
+      )
+    }
 
-    // Reuse the list query so the export really does match the filtered view.
-    const filtered = queryCollection(url, users, {
-      searchFields: ['id', 'displayName', 'username', 'email'],
-      filters: {
-        status: (row, value) => row.status === value,
-        role: (row, value) => row.role === value,
-        accountType: (row, value) => row.accountType === value,
-        hasRestrictions: (row, value) =>
-          String(row.activeRestrictions.length > 0) === value,
-      },
-    })
-
-    const columns = [
-      'id',
-      'displayName',
-      'username',
-      'email',
-      'phone',
-      'role',
-      'status',
-      'accountType',
-      'activeRestrictions',
-      'createdAt',
-    ] as const
+    // The list's own query, unpaged, so the export matches the filtered view.
+    const unpaged = new URL(url)
+    unpaged.searchParams.set('page', '1')
+    unpaged.searchParams.set('limit', String(users.length))
+    const rows = queryCollection(unpaged, users, {
+      ...USER_QUERY,
+      maxLimit: users.length,
+    }).data.map(exportRow)
 
     if (format === 'json') {
-      return HttpResponse.json(filtered.data, {
-        headers: {
-          'Content-Disposition': 'attachment; filename="users_export.json"',
-        },
-      })
+      /* Staging: no Content-Disposition and no X-Total-Exported on JSON. */
+      return HttpResponse.json({ success: true, total: rows.length, data: rows })
     }
 
     const escape = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`
-    const body = [
-      columns.join(','),
-      ...filtered.data.map((row) =>
-        columns
-          .map((column) =>
-            column === 'activeRestrictions'
-              ? escape(
-                  row.activeRestrictions
-                    .map((entry) => restrictionOf(entry).capability)
-                    .join('|'),
-                )
-              : escape((row as unknown as Record<string, unknown>)[column]),
-          )
-          .join(','),
-      ),
-    ].join('\n')
+    const body =
+      '\uFEFF' +
+      [
+        EXPORT_COLUMNS.join(','),
+        ...rows.map((row) =>
+          EXPORT_COLUMNS.map((column) => escape(row[column])).join(','),
+        ),
+      ].join('\n')
+    const scope =
+      accountType === 'PERSONAL'
+        ? 'personal'
+        : accountType === 'BUSINESS'
+          ? 'business'
+          : 'all'
+    const day = new Date().toISOString().slice(0, 10)
 
     return new HttpResponse(body, {
       headers: {
-        'Content-Type': 'text/csv',
-        'Content-Disposition': 'attachment; filename="users_export_mock.csv"',
+        'Content-Type': 'text/csv; charset=utf-8',
+        'Content-Disposition': `attachment; filename="${scope}_users_export_${day}.csv"`,
+        'X-Total-Exported': String(rows.length),
       },
     })
   }),
@@ -259,10 +369,31 @@ export const resourceHandlers = [
           isOnline: false,
           lastSeenAt: user.lastActiveAt,
           emailVerified: user.email !== null,
-          phoneVerified: true,
+          phoneVerified: Boolean(user.phoneVerified),
           isProfileSetupComplete: true,
-          businessDetails: null,
-          businessProfile: null,
+          businessDetails: user.businessInfo
+            ? {
+                companyName: user.businessInfo.companyName,
+                companyWebsite: user.businessInfo.businessEmail
+                  ? `https://${user.businessInfo.businessHandle}.example.com`
+                  : null,
+                industry: user.businessInfo.industry,
+                businessEmail: user.businessInfo.businessEmail,
+                businessPhone: user.businessInfo.businessPhone,
+                businessHandle: user.businessInfo.businessHandle,
+                verifiedBusiness: Boolean(user.businessInfo.isVerified),
+              }
+            : null,
+          businessProfile: user.businessInfo
+            ? {
+                businessHandle: user.businessInfo.businessHandle,
+                category: user.businessInfo.category,
+                companyName: user.businessInfo.companyName,
+                description: null,
+                website: null,
+                isVerified: Boolean(user.businessInfo.isVerified),
+              }
+            : null,
           socialStats: {
             totalContacts: 3,
             totalGroups: 1,

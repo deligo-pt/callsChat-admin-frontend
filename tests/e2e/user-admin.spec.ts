@@ -19,28 +19,32 @@ test.describe('export', () => {
   })
 
   test('downloads a file and states what is in scope', async ({ page }) => {
-    await page.getByRole('button', { name: 'Export CSV' }).click()
+    await page.getByRole('button', { name: 'Export', exact: true }).click()
 
     const dialog = page.getByRole('dialog')
     // Exporting the wrong scope is the mistake this wording prevents.
     await expect(dialog.getByText(/All users, unfiltered/)).toBeVisible()
     // The operator is warned about what the file contains before downloading it.
-    await expect(dialog.getByText(/unmasked personal data/i)).toBeVisible()
-
-    await dialog.getByLabel(/Reason/).fill('Quarterly account audit for finance')
+    await expect(
+      dialog.getByText(/full phone numbers and email addresses/i),
+    ).toBeVisible()
+    // The export API takes no reason; the server logs each export itself (U4).
+    await expect(dialog.getByLabel(/Reason/)).toHaveCount(0)
 
     const download = page.waitForEvent('download')
     await dialog.getByRole('button', { name: 'Generate export' }).click()
 
     const file = await download
-    expect(file.suggestedFilename()).toMatch(/\.csv$/)
+    expect(file.suggestedFilename()).toMatch(
+      /^all_users_export_\d{4}-\d{2}-\d{2}\.csv$/,
+    )
   })
 
   test('exports the FILTERED set, not everything', async ({ page }) => {
     await page.goto('/users?status=BANNED')
     await expect(page.getByText('Status:')).toBeVisible()
 
-    await page.getByRole('button', { name: 'Export CSV' }).click()
+    await page.getByRole('button', { name: 'Export', exact: true }).click()
     const dialog = page.getByRole('dialog')
 
     /*
@@ -50,7 +54,6 @@ test.describe('export', () => {
     await expect(dialog.getByText(/1 active filter/)).toBeVisible()
 
     const request = page.waitForRequest((r) => r.url().includes('/admin/users/export'))
-    await dialog.getByLabel(/Reason/).fill('Reviewing banned accounts for appeal')
     await dialog.getByRole('button', { name: 'Generate export' }).click()
 
     const url = (await request).url()
@@ -59,14 +62,15 @@ test.describe('export', () => {
     expect(url).not.toContain('page=')
   })
 
-  test('is hidden from a role without export_data', async ({ page }) => {
+  test('is hidden from a role without user export', async ({ page }) => {
     await page.getByRole('button', { name: 'Account menu' }).click()
     await page.getByRole('menuitem', { name: 'Sign out' }).click()
     await expect(page).toHaveURL(/\/login$/)
 
     await signIn(page, ACCOUNTS.moderator)
     await page.goto('/users')
-    await expect(page.getByRole('button', { name: 'Export CSV' })).toHaveCount(0)
+    await expect(page.getByText(/Showing 1–/)).toBeVisible()
+    await expect(page.getByRole('button', { name: /^Export/ })).toHaveCount(0)
   })
 })
 

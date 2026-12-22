@@ -178,11 +178,13 @@ describe('staff contract', () => {
     expect(() => settableStaffStatusSchema.parse('INACTIVE')).toThrow()
   })
 
-  it('holds all eight module permission keys, in the documented order', () => {
+  it('holds all nine module permission keys, in the documented order', () => {
     expect(modulePermissionSchema.options).toEqual([
       'DASHBOARD_VIEW',
       'USER_VIEW',
       'USER_MODERATE',
+      /* Users split doc, 22 Dec 2026 (plan.md Part 2, E5). */
+      'USER_EXPORT',
       'BUSINESS_VERIFY',
       'SYSTEM_SETTINGS_EDIT',
       'DEPLOYMENT_EDIT',

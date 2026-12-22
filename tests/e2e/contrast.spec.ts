@@ -1987,3 +1987,67 @@ test('the publish drawer and its critical confirmation are legible, errors inclu
     ),
   ).toEqual([])
 })
+
+/* ------------------------------------------------------------------ *
+ * Users split (plan.md Part 2, U5)
+ * ------------------------------------------------------------------ */
+
+const usersDebt = (node: { color: string }) =>
+  node.color !== KNOWN_SUBTLE_TOKEN && node.color !== KNOWN_DANGER_TEXT_TOKEN
+
+test('the users tabs, full phone numbers and the Unverified chip are legible', async ({
+  page,
+}) => {
+  await signIn(page, ACCOUNTS.superAdmin)
+  /* Unverified phones only, so every row paints the warning chip. */
+  await page.goto('/users?type=business&phoneVerified=false')
+  await expect(page.getByText(/Showing 1–/)).toBeVisible()
+  await expect(page.getByText('Unverified').first()).toBeVisible()
+  await settled(page)
+  expect((await contrastViolations(page, 'main')).filter(usersDebt)).toEqual([])
+
+  await page.goto('/users?type=personal')
+  await expect(page.getByText(/Showing 1–/)).toBeVisible()
+  await settled(page)
+  expect((await contrastViolations(page, 'main')).filter(usersDebt)).toEqual([])
+})
+
+test('a business record, its header phone and Business panel, is legible', async ({
+  page,
+}) => {
+  await signIn(page, ACCOUNTS.superAdmin)
+  await page.goto('/users')
+  await expect(page.getByText(/Showing 1–/)).toBeVisible()
+  const id = await page.evaluate(async () => {
+    /* A verified business, so the panel paints its Verified badge. */
+    const response = await fetch('/api/v1/admin/users?accountType=BUSINESS&limit=100')
+    const rows = (
+      (await response.json()) as {
+        data: { id: string; businessInfo?: { isVerified?: boolean } | null }[]
+      }
+    ).data
+    return (rows.find((row) => row.businessInfo?.isVerified) ?? rows[0])!.id
+  })
+  await page.goto(`/users/${id}`)
+  await expect(
+    page.getByRole('heading', { name: 'Business', exact: true }),
+  ).toBeVisible()
+  await settled(page)
+  expect((await contrastViolations(page, 'main')).filter(usersDebt)).toEqual([])
+})
+
+test('the users export confirmation is legible, since it warns about personal data', async ({
+  page,
+}) => {
+  await signIn(page, ACCOUNTS.superAdmin)
+  await page.goto('/users?type=personal')
+  await expect(page.getByText(/Showing 1–/)).toBeVisible()
+  await page.getByRole('button', { name: 'Export', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Export personal users' })
+  /* Measured once the fade-in ends, or axe blends it with the page behind. */
+  await expect(dialog).toHaveCSS('opacity', '1')
+  await settled(page)
+  expect((await contrastViolations(page, '[role="dialog"]')).filter(usersDebt)).toEqual(
+    [],
+  )
+})
