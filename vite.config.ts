@@ -1,4 +1,5 @@
-import { existsSync, rmSync } from 'node:fs'
+import { execSync } from 'node:child_process'
+import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath, URL } from 'node:url'
 
@@ -45,11 +46,35 @@ function stripMockWorker(): Plugin {
   }
 }
 
+function getAppVersion(): string {
+  const pkg = JSON.parse(readFileSync(join(process.cwd(), 'package.json'), 'utf8')) as {
+    version?: string
+  }
+  return pkg.version ?? '0.0.0'
+}
+
+function getAppCommit(): string {
+  const vercelSha = process.env['VERCEL_GIT_COMMIT_SHA']
+  if (vercelSha) return vercelSha.slice(0, 7)
+
+  try {
+    return execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] })
+      .toString()
+      .trim()
+  } catch {
+    return ''
+  }
+}
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_')
   const useMocks = env['VITE_USE_MOCKS'] === 'true'
 
   return {
+    define: {
+      __APP_VERSION__: JSON.stringify(getAppVersion()),
+      __APP_COMMIT__: JSON.stringify(getAppCommit()),
+    },
     plugins: [
       react(),
       tailwindcss(),

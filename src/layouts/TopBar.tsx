@@ -68,6 +68,14 @@ export function TopBar({
         </span>
       ) : null}
 
+      <span
+        className="hidden shrink-0 font-mono text-caption text-foreground-muted sm:inline-flex"
+        title={__APP_COMMIT__ ? `Build ${__APP_VERSION__} (${__APP_COMMIT__})` : `Build ${__APP_VERSION__}`}
+      >
+        v{__APP_VERSION__}
+        {__APP_COMMIT__ ? ` · ${__APP_COMMIT__}` : ''}
+      </span>
+
       <div className="min-w-0 flex-1" />
 
       <div className="flex shrink-0 items-center gap-2">
