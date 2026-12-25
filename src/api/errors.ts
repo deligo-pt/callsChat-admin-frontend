@@ -149,8 +149,11 @@ export class ContractViolationError extends AppError {
 /** Request failed before a response — offline, DNS, CORS. */
 export class NetworkError extends AppError {
   override readonly code = 'INTERNAL_ERROR' as const
-  constructor(message = 'Could not reach the server. Check your connection.') {
-    super(message, 0)
+  constructor(
+    message = 'Could not reach the server. Check your connection.',
+    correlationId?: string,
+  ) {
+    super(message, 0, correlationId)
   }
 }
 

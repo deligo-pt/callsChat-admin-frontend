@@ -11,6 +11,7 @@ import {
   ContractViolationError,
   ForbiddenError,
   InvalidStateTransitionError,
+  NetworkError,
   NotFoundError,
   UnauthorizedError,
 } from './errors'
@@ -134,6 +135,25 @@ describe('apiClient — error mapping', () => {
 
     await expect(apiClient.get('/probe')).rejects.toBeInstanceOf(UnauthorizedError)
     expect(onUnauthorized).toHaveBeenCalledTimes(1)
+  })
+
+  it('includes endpoint, duration, reason and correlation ID on network failure', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    server.use(http.post(`${BASE}/admin/announcements`, () => HttpResponse.error()))
+
+    try {
+      await apiClient.post('/admin/announcements', { body: { title: 'Hi' } })
+      expect.unreachable('expected NetworkError')
+    } catch (error) {
+      expect(error).toBeInstanceOf(NetworkError)
+      const networkError = error as NetworkError
+      expect(networkError.correlationId).toMatch(/^corr_[0-9a-f]{32}$/)
+      expect(networkError.message).toMatch(/POST \/admin\/announcements failed after /)
+      expect(networkError.message).toMatch(/ref: corr_[0-9a-f]{32}/)
+      expect(errorSpy).toHaveBeenCalledTimes(1)
+    } finally {
+      errorSpy.mockRestore()
+    }
   })
 })
 

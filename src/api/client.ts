@@ -107,6 +107,42 @@ function buildUrl(path: string, params: RequestOptions['params']): string {
  * plan.md §2.1: never log auth headers, secrets, private content or full
  * payment payloads. Only the method, path, status and correlation ID.
  */
+function networkErrorMessage(
+  method: Method,
+  path: string,
+  error: unknown,
+  elapsedMs: number,
+  correlationId: string,
+): string {
+  const offline = typeof navigator !== 'undefined' && navigator.onLine === false
+  const lead = offline
+    ? 'You appear to be offline. Check your internet connection.'
+    : 'Could not reach the server. Check your connection.'
+  const duration =
+    elapsedMs >= 1000 ? `${(elapsedMs / 1000).toFixed(1)}s` : `${Math.round(elapsedMs)}ms`
+  const reason =
+    error instanceof Error
+      ? `${error.name}: ${error.message}`
+      : typeof error === 'string'
+        ? error
+        : 'Unknown network error'
+
+  return `${lead} (${method} ${path} failed after ${duration} — ${reason}, ref: ${correlationId})`
+}
+
+function logNetworkFailure(
+  method: Method,
+  path: string,
+  elapsedMs: number,
+  error: unknown,
+  correlationId: string,
+): void {
+  console.error(
+    `[api] ${method} ${path} network failure after ${Math.round(elapsedMs)}ms (correlationId: ${correlationId})`,
+    error,
+  )
+}
+
 function logFailure(
   method: Method,
   path: string,
@@ -183,6 +219,7 @@ async function request<TResult>(
   }
 
   let response: Response
+  const startedAt = performance.now()
   try {
     response = await fetch(buildUrl(path, options.params), {
       method,
@@ -215,7 +252,12 @@ async function request<TResult>(
         : new DOMException('The request was aborted.', 'AbortError')
     }
 
-    throw new NetworkError()
+    const elapsedMs = performance.now() - startedAt
+    logNetworkFailure(method, path, elapsedMs, error, correlationId)
+    throw new NetworkError(
+      networkErrorMessage(method, path, error, elapsedMs, correlationId),
+      correlationId,
+    )
   }
 
   // Prefer the server's own ID when it sends one — that is what its logs hold.
@@ -330,14 +372,20 @@ export async function downloadFile(
   if (accessToken) headers['Authorization'] = `Bearer ${accessToken}`
 
   let response: Response
+  const startedAt = performance.now()
   try {
     response = await fetch(buildUrl(path, options.params), {
       method: 'GET',
       headers,
       credentials: 'omit',
     })
-  } catch {
-    throw new NetworkError()
+  } catch (error) {
+    const elapsedMs = performance.now() - startedAt
+    logNetworkFailure('GET', path, elapsedMs, error, correlationId)
+    throw new NetworkError(
+      networkErrorMessage('GET', path, error, elapsedMs, correlationId),
+      correlationId,
+    )
   }
 
   if (!response.ok) {
