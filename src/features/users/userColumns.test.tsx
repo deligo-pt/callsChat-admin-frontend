@@ -71,14 +71,23 @@ describe('user directory columns', () => {
   })
 
   it.each([390, 1440])(
-    'never places an unmasked phone number in the DOM at %ipx',
+    'shows the full phone number, readable, with call and copy at %ipx',
     (width) => {
       setViewport(width)
       const { container } = renderList([user()])
 
-      // plan.md §3.9 — the raw value is present on the record but must not render.
-      expect(container.textContent).not.toContain('8801712345678')
-      expect(container.textContent).toContain('+880••••••5678')
+      /*
+       * plan.md Part 2, E2 — full numbers for every admin who can open Users.
+       * This replaces the old "never unmasked" rule (§3.9) by decision.
+       */
+      expect(container.textContent).toContain('+880 1712-345678')
+      expect(container.textContent).not.toContain('••••••5678')
+      expect(
+        screen.getByRole('link', { name: 'Call +880 1712-345678' }),
+      ).toHaveAttribute('href', 'tel:+8801712345678')
+      expect(
+        screen.getByRole('button', { name: 'Copy phone number' }),
+      ).toBeInTheDocument()
     },
   )
 

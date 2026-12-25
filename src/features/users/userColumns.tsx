@@ -2,7 +2,14 @@ import type { AdminColumn } from '@/components/data'
 import { CopyableId, DateTime, StatusBadge } from '@/components/display'
 import type { UserSummary } from '@/types/identity'
 
-import { ContactCell, IdentityCell, RestrictionCell } from './cells'
+import {
+  BusinessCell,
+  BusinessContactCell,
+  ContactCell,
+  IdentityCell,
+  RestrictionCell,
+} from './cells'
+import type { UserTab } from './listParams'
 
 /**
  * Columns for the user directory.
@@ -62,7 +69,6 @@ export const userColumns: readonly AdminColumn<UserSummary>[] = [
     id: 'accountType',
     header: 'Type',
     card: 'meta',
-    defaultHidden: true,
     cell: (user) => <StatusBadge domain="accountType" value={user.accountType} />,
   },
   {
@@ -88,3 +94,35 @@ export const userColumns: readonly AdminColumn<UserSummary>[] = [
       ),
   },
 ]
+
+/** Company and handle — Business users tab only. */
+const businessColumn: AdminColumn<UserSummary> = {
+  id: 'business',
+  header: 'Business',
+  card: 'meta',
+  width: '13rem',
+  cell: (user) => <BusinessCell user={user} />,
+}
+
+/** The business's own phone and email, after the owner's Contact. */
+const businessContactColumn: AdminColumn<UserSummary> = {
+  id: 'businessContact',
+  header: 'Business contact',
+  card: 'meta',
+  cell: (user) => <BusinessContactCell user={user} />,
+}
+
+/**
+ * The columns for one tab (plan.md Part 2, U1): **Type** only on All users,
+ * where it tells the two apart; **Business** after the user on Business users.
+ */
+export function userColumnsFor(tab: UserTab): readonly AdminColumn<UserSummary>[] {
+  if (tab === 'all') return userColumns
+  const withoutType = userColumns.filter((column) => column.id !== 'accountType')
+  if (tab === 'personal') return withoutType
+  const [user, ...rest] = withoutType
+  const columns = user ? [user, businessColumn, ...rest] : [...withoutType]
+  const contact = columns.findIndex((column) => column.id === 'contact')
+  columns.splice(contact + 1, 0, businessContactColumn)
+  return columns
+}

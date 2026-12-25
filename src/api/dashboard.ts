@@ -19,8 +19,8 @@ import {
  * Admin dashboard reads (plan.md DB0). All GET; nothing here writes.
  *
  * `/admin/analytics` is not called: it repeats the snapshot's numbers. Neither
- * are `/admin/wallet/summary` or `/admin/economy/config`, which are 404 on
- * staging (plan.md O2, O3).
+ * is `/admin/wallet/summary`, a 404 on staging (plan.md O2). `/admin/economy/config`
+ * was a 404 too; it answers like `/rates` since 2026-12-07 and is not needed.
  */
 
 /** `GET /admin/dashboard/snapshot`, polled every 30s by the page (D5). */
@@ -62,7 +62,7 @@ export async function fetchDashboardTrends(
 
 /**
  * `GET /admin/economy/rates` — ⚠️ a bare object, not `{ success, data }`
- * (plan.md O3). `/admin/economy/config`, the doc's name for it, is a 404.
+ * (plan.md O3). `/admin/economy/config` is the same route since 2026-12-07.
  */
 export async function fetchEconomyRates(signal?: AbortSignal): Promise<EconomyRates> {
   return apiClient.get<EconomyRates>('/admin/economy/rates', {

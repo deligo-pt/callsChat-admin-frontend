@@ -122,6 +122,8 @@ export const ROUTES = {
   payment: (id: string) => `/payments/${id}`,
   /** Host withdrawals (plan.md W0). `settings` is matched before `:id`. */
   withdrawals: '/withdrawals',
+  /** Commission & fees (Commission plan.md PF1). Tabs live in `?tab=`. */
+  commissionFees: '/commission-fees',
   withdrawal: (id: string) => `/withdrawals/${encodeURIComponent(id)}`,
   withdrawalSettings: '/withdrawals/settings',
   withdrawalsFor: (filter: { userId?: string; status?: string }) => {

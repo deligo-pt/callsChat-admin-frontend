@@ -1,6 +1,7 @@
 import { http, HttpResponse } from 'msw'
 
 import { currentMockAdmin } from './auth'
+import { currentMockEconomyConfig } from './commission'
 import { API_PREFIX, applyScenario, errorResponse, isEmptyScenario } from './shared'
 
 /**
@@ -12,8 +13,9 @@ import { API_PREFIX, applyScenario, errorResponse, isEmptyScenario } from './sha
  *   `withdrawalOverview` (O1);
  * - trends are three series, and 24h timestamps are `HH:mmZ` with no date (O5);
  *   `timeframe` outside `24h | 7d | 30d` is a 400 worded as staging words it;
- * - `/admin/economy/rates` is a bare object (O3); `/admin/economy/config` and
- *   `/admin/wallet/summary` are 404 `ROUTE_NOT_FOUND` (O2, O3).
+ * - `/admin/economy/rates` is a bare object (O3); `/admin/wallet/summary` is a
+ *   404 `ROUTE_NOT_FOUND` (O2). `/admin/economy/config` was a 404 too but
+ *   answers like `/rates` since 2026-12-07.
  *
  * By default the numbers are staging's: quiet, mostly zeros, which is the
  * normal case the page must look good in. `__mockDashboard.seed()` (or the
@@ -205,27 +207,10 @@ function trends(timeframe: Timeframe, now: Date) {
 }
 
 /* ------------------------------------------------------------------ *
- * Economy rates — bare, as staging returns it
+ * Economy rates — bare, as staging returns it. The seed and any version
+ * published on Commission & fees live in the commission mock, so the
+ * dashboard card always shows the current version (plan.md PF0).
  * ------------------------------------------------------------------ */
-
-const ECONOMY_RATES = {
-  id: 'cmw34y6qc007301p6dk1udbpv',
-  version: 2,
-  payoutRateMinorPer100: 10_000,
-  giftHostBps: 7500,
-  giftPlatformBps: 2500,
-  agencyCommissionSource: 'PLATFORM',
-  minWithdrawDiamond: 500,
-  maxWithdrawDiamond: 50_000,
-  dailyWithdrawLimitDiamond: 100_000,
-  withdrawFeeFlatMinor: 0,
-  withdrawFeeBps: 100,
-  isActive: true,
-  effectiveFrom: '2026-11-05T05:59:16.883Z',
-  createdByAdminId: 'cmt8orkov00004upco3oifg2v',
-  changeReason: 'Q4 2026 Rate Adjustment - 75% Host Share Promotion',
-  createdAt: '2026-11-05T05:59:16.885Z',
-}
 
 /* ------------------------------------------------------------------ *
  * Seed switch
@@ -438,9 +423,14 @@ export const dashboardHandlers = [
     const forced = forcedFailure('rates')
     if (forced) return forced
     /* ⚠️ Bare object — no `{ success, data }` (plan.md O3). */
-    return HttpResponse.json(ECONOMY_RATES)
+    return HttpResponse.json(currentMockEconomyConfig())
   }),
 
-  http.get(`${BASE}/economy/config`, () => notFound('economy/config')),
+  /* Was a 404; answers the same as `/rates` since 2026-12-07 (Commission & fees plan.md §2). */
+  http.get(`${BASE}/economy/config`, async () => {
+    const scenario = await applyScenario()
+    if (scenario) return scenario
+    return HttpResponse.json(currentMockEconomyConfig())
+  }),
   http.get(`${BASE}/wallet/summary`, () => notFound('wallet/summary')),
 ]

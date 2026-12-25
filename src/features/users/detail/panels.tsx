@@ -7,6 +7,7 @@ import {
   DiamondAmount,
   KeyValueGrid,
   MaskedValue,
+  PhoneNumber,
   StatusBadge,
   type KeyValueItem,
 } from '@/components/display'
@@ -56,7 +57,8 @@ export function Panel({
       {/* Stacks below sm so the action never crowds a long title. */}
       <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 space-y-1">
-          <h3 className="text-h4">{title}</h3>
+          {/* h2: it sits straight under the record's h1 (axe heading-order, U5). */}
+          <h2 className="text-h4">{title}</h2>
           {description ? (
             <p className="text-caption text-foreground-muted">{description}</p>
           ) : null}
@@ -209,8 +211,8 @@ export function OverviewPanel({ user }: { user: UserDetail }) {
     {
       label: 'Phone',
       value: identity.phone ? (
-        // plan.md §3.9 — masked by default, even on the detail screen.
-        <MaskedValue value={identity.phone} kind="phone" />
+        // In full for every admin who can open Users (plan.md Part 2, E2).
+        <PhoneNumber value={identity.phone} verified={overview.phoneVerified} />
       ) : (
         <Value>{null}</Value>
       ),
@@ -258,6 +260,8 @@ export function OverviewPanel({ user }: { user: UserDetail }) {
         <KeyValueGrid items={verification} />
       </Panel>
 
+      <BusinessPanel user={user} />
+
       {/*
         Counts only. plan.md §3.1 — this module never surfaces message, call or
         media content, so these are volumes and nothing else.
@@ -269,6 +273,72 @@ export function OverviewPanel({ user }: { user: UserDetail }) {
         <KeyValueGrid items={stats} />
       </Panel>
     </div>
+  )
+}
+
+/**
+ * The business behind a Business account (plan.md Part 2, U2). Reads
+ * `businessDetails` first and `businessProfile` where only it has a value;
+ * hidden for Personal users, who have neither.
+ */
+function BusinessPanel({ user }: { user: UserDetail }) {
+  const details = user.overview.businessDetails
+  const profile = user.overview.businessProfile
+  if (!details && !profile) return null
+
+  const handle = details?.businessHandle ?? profile?.businessHandle
+  const website = details?.companyWebsite ?? profile?.website
+  const phone = details?.businessPhone?.trim()
+  const email = details?.businessEmail?.trim()
+  const verified = details?.verifiedBusiness ?? profile?.isVerified ?? false
+  /* Only an http(s) address becomes a link. */
+  const safeWebsite = website && /^https?:\/\//i.test(website) ? website : null
+
+  const items: KeyValueItem[] = [
+    {
+      label: 'Company',
+      value: <Value>{details?.companyName ?? profile?.companyName}</Value>,
+    },
+    { label: 'Handle', value: <Value>{handle ? `@${handle}` : null}</Value> },
+    { label: 'Category', value: <Value>{profile?.category}</Value> },
+    { label: 'Industry', value: <Value>{details?.industry}</Value> },
+    {
+      label: 'Business phone',
+      value: phone ? (
+        <PhoneNumber value={phone} label="business phone" />
+      ) : (
+        <Value>{null}</Value>
+      ),
+    },
+    {
+      label: 'Business email',
+      value: email ? <span className="break-all">{email}</span> : <Value>{null}</Value>,
+    },
+    {
+      label: 'Website',
+      value: safeWebsite ? (
+        <a
+          href={safeWebsite}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="break-all text-primary-700 underline underline-offset-2"
+        >
+          {safeWebsite}
+        </a>
+      ) : (
+        <Value>{website}</Value>
+      ),
+    },
+    { label: 'Business verified', value: <Bool value={verified} /> },
+    ...(profile?.description
+      ? [{ label: 'Description', value: profile.description, full: true }]
+      : []),
+  ]
+
+  return (
+    <Panel title="Business">
+      <KeyValueGrid items={items} />
+    </Panel>
   )
 }
 

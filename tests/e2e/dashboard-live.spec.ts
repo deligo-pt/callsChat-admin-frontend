@@ -145,7 +145,8 @@ test('the other sources the dashboard reads parse too', async ({ request }) => {
 test('the routes the doc lists but staging lacks are still missing (O2, O3)', async ({
   request,
 }) => {
-  /* If either starts answering, the dashboard can use it: see plan.md §5. */
+  /* If it starts answering, the dashboard can use it: see plan.md §5. */
   expect((await get(request, '/wallet/summary')).status).toBe(404)
-  expect((await get(request, '/economy/config')).status).toBe(404)
+  /* `/economy/config` was missing too; it answers like `/rates` since 2026-12-07. */
+  expect((await get(request, '/economy/config')).status).toBe(200)
 })

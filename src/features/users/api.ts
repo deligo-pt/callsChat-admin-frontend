@@ -67,33 +67,84 @@ export async function fetchUser(
   return response.data
 }
 
+/** CSV for spreadsheets, JSON for tools (doc §5). */
+export type UserExportFormat = 'csv' | 'json'
+
+export interface UserExportResult {
+  readonly filename: string
+  /** Rows in the file, when the panel can tell (O2); `null` otherwise. */
+  readonly rows: number | null
+}
+
+/** Today in Dhaka, `YYYY-MM-DD` — the date in the file name. */
+export function dhakaToday(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Dhaka',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(now)
+}
+
+/** `personal_users_export_2026-12-22.csv`, the server's own pattern (doc §5). */
+export function exportFilename(
+  accountType: string | undefined,
+  format: UserExportFormat,
+  now: Date = new Date(),
+): string {
+  const scope =
+    accountType === 'PERSONAL'
+      ? 'personal'
+      : accountType === 'BUSINESS'
+        ? 'business'
+        : 'all'
+  return `${scope}_users_export_${dhakaToday(now)}.${format}`
+}
+
 /**
- * `GET /admin/users/export` (plan.md §10.3).
+ * `GET /admin/users/export` — the contact list (plan.md Part 2, U4).
  *
- * The export honours the SAME filters as the directory, so what downloads is
- * exactly what the operator is looking at. Passing the live filter set rather
- * than exporting everything is the difference between a useful export and a
- * 22,000-row file nobody asked for.
+ * Honours the SAME filters as the directory, tab included, so what downloads
+ * is exactly what the operator is looking at. Needs `USER_EXPORT` (a Super
+ * Admin always has it); the server logs every export as `user.pii_export`.
  *
- * ⚠️ The CSV contains **unmasked** phone numbers and email addresses. That is
- * the backend's decision, not something the client can soften — which is why
- * the action is permission-gated, confirmed, and audited.
+ * ⚠️ The file holds **full phone numbers and emails** — the marketing list.
+ *
+ * Name and row count: staging's CORS exposes neither `Content-Disposition`
+ * nor `X-Total-Exported` (O2), so the name is built here in the server's
+ * pattern, and the count comes from JSON's `total` or, for CSV, the header
+ * when it is readable.
  */
 export async function exportUsers(
   params: UserListParams,
-  format: 'csv' | 'json' = 'csv',
-): Promise<void> {
+  format: UserExportFormat = 'csv',
+): Promise<UserExportResult> {
   const query: Record<string, string | number | boolean> = { format }
   for (const [key, value] of Object.entries(params)) {
     // Paging is meaningless for an export — it returns the whole filtered set.
+    // Sort is kept: the export takes `sortBy` / `sortOrder` too (doc §3).
     if (key === 'page' || key === 'limit') continue
     if (value !== undefined && value !== '') query[key] = value
   }
 
-  await downloadFile('/admin/users/export', {
+  const result = await downloadFile('/admin/users/export', {
     params: query,
-    fallbackFilename: `users_export.${format}`,
+    fallbackFilename: exportFilename(params.accountType, format),
   })
+
+  let rows: number | null = null
+  if (format === 'json') {
+    try {
+      const body = JSON.parse(await result.blob.text()) as { total?: unknown }
+      if (typeof body.total === 'number') rows = body.total
+    } catch {
+      rows = null
+    }
+  } else {
+    const header = Number.parseInt(result.headers.get('X-Total-Exported') ?? '', 10)
+    if (Number.isFinite(header)) rows = header
+  }
+  return { filename: result.filename, rows }
 }
 
 /** `POST /admin/users` — provisioning. */

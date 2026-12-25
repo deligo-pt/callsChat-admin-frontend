@@ -70,6 +70,12 @@ export const modulePermissionSchema = z.enum([
   'DASHBOARD_VIEW',
   'USER_VIEW',
   'USER_MODERATE',
+  /*
+   * Contact export (`GET /admin/users/export`), per the Users split doc of
+   * 22 Dec 2026. Without it here, the first staff member granted it would
+   * fail this strict schema and break the Staff page (plan.md Part 2, E5).
+   */
+  'USER_EXPORT',
   'BUSINESS_VERIFY',
   'SYSTEM_SETTINGS_EDIT',
   'DEPLOYMENT_EDIT',

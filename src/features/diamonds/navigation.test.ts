@@ -41,7 +41,7 @@ describe('the Diamonds section', () => {
     expect(section('diamonds')?.items[0]?.permission).toBe(PERMISSIONS.walletsView)
   })
 
-  it('holds five places and no actions', () => {
+  it('holds six places and no actions', () => {
     /*
      * ⚠️ **"Adjust a wallet" was here until 2026-10-27 and is deliberately
      * gone.** Adjusting a balance is an action *on a person*, not a place: the
@@ -60,6 +60,8 @@ describe('the Diamonds section', () => {
       PERMISSIONS.ledgerView,
       // Host withdrawals (plan.md W0): ADMIN reads, Super Admin acts.
       PERMISSIONS.withdrawalsView,
+      // Commission & fees (Commission plan.md PF1): ADMIN reads, Super Admin changes.
+      PERMISSIONS.economyView,
     ])
   })
 
@@ -76,6 +78,7 @@ describe('the Diamonds section', () => {
       ROUTES.walletTransactions,
       ROUTES.diamondTransactions,
       ROUTES.withdrawals,
+      ROUTES.commissionFees,
     ])
   })
 
@@ -94,6 +97,7 @@ describe('the Diamonds section', () => {
       '/diamonds/wallet-transactions',
       '/diamonds/transactions',
       '/withdrawals',
+      '/commission-fees',
     ])
   })
 })

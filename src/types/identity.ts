@@ -93,6 +93,49 @@ export type SuspensionReason = z.infer<typeof suspensionReasonSchema>
 export const accountTypeSchema = z.enum(['PERSONAL', 'BUSINESS'])
 export type AccountType = z.infer<typeof accountTypeSchema>
 
+/*
+ * Business contact details (plan.md Part 2, U0). Measured 22 Dec 2026 on
+ * staging's 7 business accounts: the text fields are `null` whenever the owner
+ * left them empty, which is every `businessPhone` and `businessEmail` today.
+ * Loose so a field added later doesn't fail the directory.
+ */
+const optionalText = z.string().nullish()
+
+/** `businessInfo` on a `GET /admin/users` row; `null` for Personal users. */
+export const businessInfoSchema = z.looseObject({
+  companyName: optionalText,
+  businessHandle: optionalText,
+  category: optionalText,
+  industry: optionalText,
+  businessEmail: optionalText,
+  businessPhone: optionalText,
+  isVerified: z.boolean().nullish(),
+})
+export type BusinessInfo = z.infer<typeof businessInfoSchema>
+
+/** `overview.businessDetails` on `GET /admin/users/:id`; `null` for Personal. */
+export const businessDetailsSchema = z.looseObject({
+  companyName: optionalText,
+  companyWebsite: optionalText,
+  industry: optionalText,
+  businessEmail: optionalText,
+  businessPhone: optionalText,
+  businessHandle: optionalText,
+  verifiedBusiness: z.boolean().nullish(),
+})
+export type BusinessDetails = z.infer<typeof businessDetailsSchema>
+
+/** `overview.businessProfile` on `GET /admin/users/:id`; `null` for Personal. */
+export const businessProfileSchema = z.looseObject({
+  companyName: optionalText,
+  businessHandle: optionalText,
+  category: optionalText,
+  description: optionalText,
+  website: optionalText,
+  isVerified: z.boolean().nullish(),
+})
+export type BusinessProfile = z.infer<typeof businessProfileSchema>
+
 /** Platform role. Distinct from the admin-panel role model in plan.md §8. */
 export const userRoleSchema = z.enum(['USER', 'MODERATOR', 'ADMIN', 'SUPER_ADMIN'])
 export type UserRole = z.infer<typeof userRoleSchema>
@@ -154,8 +197,22 @@ export const userSummarySchema = z.object({
   avatarUrl: z.string().nullable(),
   /** Unmasked; the backend decides disclosure. Render through `MaskedValue`. */
   email: z.string().nullable(),
+  /**
+   * Full E.164 number. Shown in full to every admin who can open Users
+   * (plan.md Part 2, E2); `phoneMasked` is kept for older fixtures only.
+   */
   phone: z.string().nullable(),
   phoneMasked: z.string().nullable(),
+  /*
+   * Optional: on every live row since 22 Dec 2026, but older fixtures and
+   * the unit-test rows predate them.
+   */
+  phoneVerified: z.boolean().optional(),
+  /** KYC for Personal, KYB for Business. */
+  isVerified: z.boolean().optional(),
+  /** A country *name* ("Bangladesh"), or `null` when the profile has none. */
+  country: z.string().nullish(),
+  businessInfo: businessInfoSchema.nullish(),
   role: userRoleSchema,
   status: accountStatusValueSchema,
   accountType: accountTypeSchema,
@@ -280,8 +337,8 @@ export const userDetailSchema = z.object({
     emailVerified: z.boolean(),
     phoneVerified: z.boolean(),
     isProfileSetupComplete: z.boolean(),
-    businessDetails: z.unknown().nullable(),
-    businessProfile: z.unknown().nullable(),
+    businessDetails: businessDetailsSchema.nullable(),
+    businessProfile: businessProfileSchema.nullable(),
     socialStats: z.object({
       totalContacts: z.int().nonnegative(),
       totalGroups: z.int().nonnegative(),

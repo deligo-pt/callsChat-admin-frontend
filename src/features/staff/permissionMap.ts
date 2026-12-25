@@ -119,7 +119,17 @@ export const MODULE_PERMISSIONS: readonly ModulePermissionDescriptor[] = [
     key: 'USER_VIEW',
     label: 'User directory',
     group: 'Users',
-    description: 'Search, inspect and export platform users.',
+    description:
+      'Search and inspect platform users, including their full phone numbers.',
+    superAdminOnly: false,
+  },
+  {
+    key: 'USER_EXPORT',
+    label: 'Export user contacts',
+    group: 'Users',
+    /* Says what leaves the building: the file is the marketing contact list. */
+    description:
+      'Download Personal or Business users as CSV or JSON, with full phone numbers and emails. Every export is logged.',
     superAdminOnly: false,
   },
   {
@@ -282,7 +292,14 @@ export function sortModulePermissions(
 const MODULE_TO_PANEL: Readonly<Record<ModulePermission, readonly Permission[]>> = {
   DASHBOARD_VIEW: [PERMISSIONS.analyticsView],
 
-  USER_VIEW: [PERMISSIONS.usersView, PERMISSIONS.exportData],
+  /*
+   * Export moved to its own key (plan.md Part 2, E4): the server now refuses
+   * `/admin/users/export` without `USER_EXPORT`, so `USER_VIEW` alone no
+   * longer implies it.
+   */
+  USER_VIEW: [PERMISSIONS.usersView],
+
+  USER_EXPORT: [PERMISSIONS.usersExport],
 
   /*
    * Four panel permissions from one backend key. This is the coarseness that

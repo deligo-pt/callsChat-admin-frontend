@@ -156,7 +156,8 @@ describe('there is nothing for the staff grid to grant', () => {
      */
     const keys = MODULE_PERMISSION_VALUES.map((key) => key.toUpperCase())
 
-    expect(keys).toHaveLength(8)
+    /* Nine since `USER_EXPORT` (Users split doc, 22 Dec 2026 — plan.md Part 2, O4). */
+    expect(keys).toHaveLength(9)
     expect(keys.some((key) => key.includes('ANNOUNCEMENT'))).toBe(false)
     expect(keys.some((key) => key.includes('NOTIFICATION'))).toBe(false)
     expect(keys.some((key) => key.includes('BROADCAST'))).toBe(false)

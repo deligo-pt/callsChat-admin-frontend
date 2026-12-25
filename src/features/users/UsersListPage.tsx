@@ -8,12 +8,13 @@ import { PERMISSIONS } from '@/auth/permissions'
 import { useAuth } from '@/auth/useAuth'
 import {
   DataList,
+  DateRangePicker,
   ExportButton,
   FilterBar,
   Pagination,
   type AppliedFilter,
 } from '@/components/data'
-import { PageHeader } from '@/components/display'
+import { DetailTabs, PageHeader } from '@/components/display'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -25,33 +26,47 @@ import {
 } from '@/components/ui/select'
 import { toast } from 'sonner'
 
+import { formatDate } from '@/lib/datetime'
 import { formatCount } from '@/lib/format'
 import { resolveStatus } from '@/lib/status'
-import {
-  accountStatusSchema,
-  accountTypeSchema,
-  userRoleSchema,
-  type UserSummary,
-} from '@/types/identity'
+import { accountStatusSchema, userRoleSchema, type UserSummary } from '@/types/identity'
 
 import { exportUsers } from './api'
 import { CreateUserAction } from './CreateUserAction'
-import { UNSUPPORTED_FILTERS } from './listParams'
+import {
+  isUserTab,
+  UNSUPPORTED_FILTERS,
+  USER_TAB_LABELS,
+  VERIFIED_LABELS,
+  USER_TABS,
+  type UserTab,
+} from './listParams'
 import { UserRowMenu } from './UserRowMenu'
 import { useUserDirectory } from './useUserDirectory'
 import { useUserListParams, type FilterKey } from './useUserListParams'
-import { userColumns } from './userColumns'
+import { userColumnsFor } from './userColumns'
+import { useUserTabCounts } from './useUserTabCounts'
 
 const STATUS_OPTIONS = accountStatusSchema.options
 const ROLE_OPTIONS = userRoleSchema.options
-const ACCOUNT_TYPE_OPTIONS = accountTypeSchema.options
 
-/*
- * "No restrictions" is gone: the API reads any non-empty value as "has
- * restrictions" (`UNSUPPORTED_FILTERS`), so it listed exactly the accounts it
- * claimed to exclude.
- */
-const RESTRICTION_OPTIONS = [{ value: 'true', label: 'Has restrictions' }] as const
+/* "No restrictions" is back: `false` works on staging since 22 Dec 2026 (O3). */
+const RESTRICTION_OPTIONS = [
+  { value: 'true', label: 'Has restrictions' },
+  { value: 'false', label: 'No restrictions' },
+] as const
+
+const YES_NO_OPTIONS = [
+  { value: 'true', label: 'Verified' },
+  { value: 'false', label: 'Not verified' },
+] as const
+
+/** What the search box matches, per tab (doc §3). */
+const SEARCH_HINTS: Readonly<Record<UserTab, string>> = {
+  all: 'Name, username, email, phone or company',
+  personal: 'Name, username, email or phone',
+  business: 'Name, company, @handle, email or phone',
+}
 
 const HOST_OPTIONS = [
   { value: 'host', label: 'Hosts' },
@@ -62,8 +77,10 @@ const FILTER_LABELS: Readonly<Record<FilterKey, string>> = {
   search: 'Search',
   status: 'Status',
   role: 'Role',
-  accountType: 'Type',
   hasRestrictions: 'Restrictions',
+  phoneVerified: 'Phone',
+  isVerified: 'Verified',
+  country: 'Country',
   host: 'Host',
 }
 
@@ -97,8 +114,16 @@ function FilterSelect({
   )
 }
 
+/** What the list calls its rows, per tab — "No business users yet". */
+const TAB_NOUN: Readonly<Record<UserTab, string>> = {
+  all: 'users',
+  personal: 'personal users',
+  business: 'business users',
+}
+
 /**
- * User directory — `/users`.
+ * User directory — `/users`, with three tabs (plan.md Part 2, U1):
+ * All users · Personal users · Business users, kept in `?type=`.
  *
  * plan.md Phase 3A. Every data operation is server-driven: the browser never
  * sorts, filters or paginates a set it holds. `DataList` renders the table at
@@ -111,9 +136,13 @@ export function UsersListPage() {
   const [exporting, setExporting] = useState(false)
   const canFilterHosts = can(PERMISSIONS.hostApplicationsView)
   const {
+    tab,
+    setTab,
     params,
     hostFilter: requestedHostFilter,
     filters,
+    registered,
+    setRegistered,
     setFilter,
     setPage,
     setLimit,
@@ -133,6 +162,7 @@ export function UsersListPage() {
    */
   const query = useUserDirectory(params, hostFilter, !requestedHostFilter || ready)
 
+  const counts = useUserTabCounts()
   const rows = query.data?.data ?? []
   const pagination = query.data?.pagination
 
@@ -140,12 +170,14 @@ export function UsersListPage() {
    * The export honours the live filters, so the confirmation has to say WHICH
    * filters — "export 22 users" reads very differently from "export all 22,000".
    */
+  const tabLabel = USER_TAB_LABELS[tab]
   const exportScope =
     activeFilterCount === 0
-      ? 'All users, unfiltered'
-      : `Users matching the ${activeFilterCount} active filter${
+      ? `${tabLabel}, unfiltered`
+      : `${tabLabel} matching the ${activeFilterCount} active filter${
           activeFilterCount === 1 ? '' : 's'
         }`
+  const noun = TAB_NOUN[tab]
 
   const appliedChips: AppliedFilter[] = Object.entries(filters)
     .filter(([key]) => key !== 'host' || hostFilter)
@@ -154,189 +186,208 @@ export function UsersListPage() {
       let display = value
 
       if (filterKey === 'status') display = resolveStatus('user', value).label
-      if (filterKey === 'accountType')
-        display = resolveStatus('accountType', value).label
-      if (filterKey === 'hasRestrictions') display = 'Has restrictions'
+      if (filterKey === 'hasRestrictions')
+        display = value === 'true' ? 'Has restrictions' : 'No restrictions'
+      if (filterKey === 'phoneVerified' || filterKey === 'isVerified')
+        display = value === 'true' ? 'Verified' : 'Not verified'
       if (filterKey === 'host') display = value === 'host' ? 'Hosts' : 'Non-hosts'
 
-      return { id: filterKey, label: FILTER_LABELS[filterKey], value: display }
+      const label =
+        filterKey === 'isVerified' ? VERIFIED_LABELS[tab] : FILTER_LABELS[filterKey]
+      return { id: filterKey, label, value: display }
     })
+  /* One chip for the range, as Feedback does: it is one control. */
+  if (registered) {
+    appliedChips.push({
+      id: 'registered',
+      label: 'Registered',
+      value: `${registered.from ? formatDate(registered.from) : '…'} – ${
+        registered.to ? formatDate(registered.to) : '…'
+      }`,
+    })
+  }
 
-  return (
+  const list = (
     <div className="space-y-6">
-      <PageHeader
-        title="Users"
-        description="Every registered CallsChat account. Select a record to review status, restrictions, sessions and history."
-        breadcrumbs={[{ label: 'Users' }]}
-        actions={
-          <>
-            {can(PERMISSIONS.usersCreate) ? <CreateUserAction /> : null}
-            <ExportButton
-              /*
-               * The export endpoint takes the server filters only, so with the
-               * Host filter on it would download a different set from the one
-               * on screen. Hidden rather than wrong.
-               */
-              canExport={can(PERMISSIONS.exportData) && !hostFilter}
-              rowCount={pagination?.total ?? 0}
-              resource="users"
-              scopeDescription={exportScope}
-              loading={exporting}
-              onExport={() => {
-                setExporting(true)
-                exportUsers(params)
-                  .then(() => toast.success('Export downloaded.'))
-                  .catch((error: unknown) =>
-                    toast.error(
-                      isAppError(error)
-                        ? error.message
-                        : 'The export could not be downloaded.',
-                    ),
-                  )
-                  .finally(() => setExporting(false))
-              }}
-            />
-          </>
+      <FilterBar
+        applied={appliedChips}
+        onRemove={(id) => {
+          if (id === 'registered') setRegistered(undefined)
+          else setFilter(id as FilterKey, undefined)
+        }}
+        onClearAll={clearAll}
+        search={
+          <div className="space-y-1.5">
+            <Label htmlFor="user-search" className="text-caption text-foreground-muted">
+              Search
+            </Label>
+            <div className="relative">
+              <Search
+                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-foreground-subtle"
+                aria-hidden="true"
+              />
+              <Input
+                id="user-search"
+                type="search"
+                className="pl-9"
+                placeholder={SEARCH_HINTS[tab]}
+                defaultValue={filters.search ?? ''}
+                /*
+                 * Committed on Enter or blur rather than per keystroke.
+                 * The URL is the state store here, and writing a history
+                 * entry and a request for every character would be both
+                 * noisy and slow.
+                 */
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') {
+                    setFilter('search', event.currentTarget.value.trim())
+                  }
+                }}
+                onBlur={(event) =>
+                  setFilter('search', event.currentTarget.value.trim())
+                }
+              />
+            </div>
+          </div>
         }
-        toolbar={
-          <FilterBar
-            applied={appliedChips}
-            onRemove={(id) => setFilter(id as FilterKey, undefined)}
-            onClearAll={clearAll}
-            search={
-              <div className="space-y-1.5">
-                <Label
-                  htmlFor="user-search"
-                  className="text-caption text-foreground-muted"
-                >
-                  Search
-                </Label>
-                <div className="relative">
-                  <Search
-                    className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-foreground-subtle"
-                    aria-hidden="true"
-                  />
-                  <Input
-                    id="user-search"
-                    type="search"
-                    className="pl-9"
-                    placeholder="Name, username or user ID"
-                    defaultValue={filters.search ?? ''}
-                    /*
-                     * Committed on Enter or blur rather than per keystroke.
-                     * The URL is the state store here, and writing a history
-                     * entry and a request for every character would be both
-                     * noisy and slow.
-                     */
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter') {
-                        setFilter('search', event.currentTarget.value.trim())
-                      }
-                    }}
-                    onBlur={(event) =>
-                      setFilter('search', event.currentTarget.value.trim())
-                    }
-                  />
-                </div>
-              </div>
-            }
+      >
+        <FilterSelect
+          id="filter-status"
+          label="Status"
+          value={filters.status}
+          onChange={(value) => setFilter('status', value)}
+        >
+          <SelectItem value="all">All statuses</SelectItem>
+          {STATUS_OPTIONS.map((status) => (
+            <SelectItem key={status} value={status}>
+              {resolveStatus('user', status).label}
+            </SelectItem>
+          ))}
+        </FilterSelect>
+
+        <FilterSelect
+          id="filter-restrictions"
+          label="Restrictions"
+          value={filters.hasRestrictions}
+          onChange={(value) => setFilter('hasRestrictions', value)}
+        >
+          <SelectItem value="all">Any</SelectItem>
+          {RESTRICTION_OPTIONS.map((option) => (
+            <SelectItem key={option.value} value={option.value}>
+              {option.label}
+            </SelectItem>
+          ))}
+        </FilterSelect>
+
+        <FilterSelect
+          id="filter-phone-verified"
+          label="Phone"
+          value={filters.phoneVerified}
+          onChange={(value) => setFilter('phoneVerified', value)}
+        >
+          <SelectItem value="all">Any</SelectItem>
+          {YES_NO_OPTIONS.map((option) => (
+            <SelectItem key={option.value} value={option.value}>
+              {option.label}
+            </SelectItem>
+          ))}
+        </FilterSelect>
+
+        <FilterSelect
+          id="filter-verified"
+          label={VERIFIED_LABELS[tab]}
+          value={filters.isVerified}
+          onChange={(value) => setFilter('isVerified', value)}
+        >
+          <SelectItem value="all">Any</SelectItem>
+          {YES_NO_OPTIONS.map((option) => (
+            <SelectItem key={option.value} value={option.value}>
+              {option.label}
+            </SelectItem>
+          ))}
+        </FilterSelect>
+
+        {canFilterHosts ? (
+          <FilterSelect
+            id="filter-host"
+            label="Host"
+            value={hostFilter}
+            onChange={(value) => setFilter('host', value)}
           >
-            <FilterSelect
-              id="filter-status"
-              label="Status"
-              value={filters.status}
-              onChange={(value) => setFilter('status', value)}
-            >
-              <SelectItem value="all">All statuses</SelectItem>
-              {STATUS_OPTIONS.map((status) => (
-                <SelectItem key={status} value={status}>
-                  {resolveStatus('user', status).label}
-                </SelectItem>
-              ))}
-            </FilterSelect>
+            <SelectItem value="all">Everyone</SelectItem>
+            {HOST_OPTIONS.map((option) => (
+              <SelectItem key={option.value} value={option.value}>
+                {option.label}
+              </SelectItem>
+            ))}
+          </FilterSelect>
+        ) : null}
 
-            <FilterSelect
-              id="filter-restrictions"
-              label="Restrictions"
-              value={filters.hasRestrictions}
-              onChange={(value) => setFilter('hasRestrictions', value)}
-            >
-              <SelectItem value="all">Any</SelectItem>
-              {RESTRICTION_OPTIONS.map((option) => (
-                <SelectItem key={option.value} value={option.value}>
-                  {option.label}
-                </SelectItem>
-              ))}
-            </FilterSelect>
+        <FilterSelect
+          id="filter-role"
+          label="Role"
+          value={filters.role}
+          onChange={(value) => setFilter('role', value)}
+        >
+          <SelectItem value="all">All roles</SelectItem>
+          {ROLE_OPTIONS.map((role) => (
+            <SelectItem key={role} value={role}>
+              {resolveStatus('user', role).label}
+            </SelectItem>
+          ))}
+        </FilterSelect>
 
-            {canFilterHosts ? (
-              <FilterSelect
-                id="filter-host"
-                label="Host"
-                value={hostFilter}
-                onChange={(value) => setFilter('host', value)}
-              >
-                <SelectItem value="all">Everyone</SelectItem>
-                {HOST_OPTIONS.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </FilterSelect>
-            ) : null}
+        <div className="space-y-1.5">
+          <Label
+            htmlFor="filter-country"
+            className="text-caption text-foreground-muted"
+          >
+            Country
+          </Label>
+          <Input
+            id="filter-country"
+            className="w-full lg:w-[11rem]"
+            placeholder="e.g. Bangladesh"
+            defaultValue={filters.country ?? ''}
+            /* `key` resets the box when the chip or "Clear all" removes it. */
+            key={filters.country ?? ''}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') setFilter('country', event.currentTarget.value)
+            }}
+            onBlur={(event) => setFilter('country', event.currentTarget.value)}
+          />
+        </div>
 
-            <FilterSelect
-              id="filter-type"
-              label="Account type"
-              value={filters.accountType}
-              onChange={(value) => setFilter('accountType', value)}
-            >
-              <SelectItem value="all">All types</SelectItem>
-              {ACCOUNT_TYPE_OPTIONS.map((type) => (
-                <SelectItem key={type} value={type}>
-                  {resolveStatus('accountType', type).label}
-                </SelectItem>
-              ))}
-            </FilterSelect>
-
-            <FilterSelect
-              id="filter-role"
-              label="Role"
-              value={filters.role}
-              onChange={(value) => setFilter('role', value)}
-            >
-              <SelectItem value="all">All roles</SelectItem>
-              {ROLE_OPTIONS.map((role) => (
-                <SelectItem key={role} value={role}>
-                  {resolveStatus('user', role).label}
-                </SelectItem>
-              ))}
-            </FilterSelect>
-          </FilterBar>
-        }
-      />
-
+        {/* Dhaka days, sent as timestamps (plan.md Part 2, E6). */}
+        <DateRangePicker
+          label="Registered"
+          value={registered}
+          onChange={setRegistered}
+          timeZone="Asia/Dhaka"
+          className="min-w-0"
+        />
+      </FilterBar>
       {/*
-       * plan.md §10.4 / 3A′ #2: four filters the module spec calls for are not
-       * implemented server-side, and the API returns 200 for them rather than
-       * an error — so wiring up the controls would silently show unfiltered
-       * results. Saying so is the honest option; a control that lies is worse
-       * than a missing one.
+       * What still can't be filtered, said once (plan.md §10.4). Re-measured
+       * 22 Dec 2026: the date range and "No restrictions" work now and left
+       * this list.
        */}
-      <p className="flex items-start gap-2 rounded-md border border-border bg-surface-muted px-3 py-2 text-caption text-foreground-muted">
-        <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-        <span>
-          <span className="font-medium text-foreground">
-            Some filters are not available yet.
-          </span>{' '}
-          {UNSUPPORTED_FILTERS.map((filter) => filter.label).join(', ')} are pending
-          backend support and are hidden rather than shown returning wrong results.
-        </span>
-      </p>
+      {UNSUPPORTED_FILTERS.length > 0 ? (
+        <p className="flex items-start gap-2 rounded-md border border-border bg-surface-muted px-3 py-2 text-caption text-foreground-muted">
+          <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <span>
+            <span className="font-medium text-foreground">Not available yet:</span>{' '}
+            {UNSUPPORTED_FILTERS.map((filter) => filter.label).join(', ')}. The server
+            can't filter on {UNSUPPORTED_FILTERS.length === 1 ? 'it' : 'them'} yet, so{' '}
+            {UNSUPPORTED_FILTERS.length === 1 ? 'it is' : 'they are'} left out rather
+            than showing wrong results.
+          </span>
+        </p>
+      ) : null}
 
       <DataList<UserSummary>
         rows={rows}
-        columns={userColumns}
+        columns={userColumnsFor(tab)}
         rowKey={(user) => user.id}
         // Names each card's open control, e.g. "View Ayesha Rahman".
         rowLabel={(user) => user.displayName}
@@ -373,7 +424,7 @@ export function UsersListPage() {
             }
           : {})}
         emptyTitle={
-          activeFilterCount > 0 ? 'No users match these filters' : 'No users yet'
+          activeFilterCount > 0 ? `No ${noun} match these filters` : `No ${noun} yet`
         }
         emptyDescription={
           activeFilterCount > 0
@@ -400,6 +451,74 @@ export function UsersListPage() {
           {formatCount(pagination.total)} users found.
         </p>
       ) : null}
+    </div>
+  )
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Users"
+        description="Every registered CallsChat account. Select a record to review status, restrictions, sessions and history."
+        breadcrumbs={[{ label: 'Users' }]}
+        actions={
+          <>
+            {can(PERMISSIONS.usersCreate) ? <CreateUserAction /> : null}
+            <ExportButton
+              /*
+               * The export endpoint takes the server filters only, so with the
+               * Host filter on it would download a different set from the one
+               * on screen. Hidden rather than wrong.
+               */
+              canExport={can(PERMISSIONS.usersExport) && !hostFilter}
+              rowCount={pagination?.total ?? 0}
+              resource={noun}
+              scopeDescription={exportScope}
+              loading={exporting}
+              formats={['csv', 'json']}
+              /*
+               * No reason box: the export API takes none, and the server logs
+               * every export itself (`user.pii_export`). Asking for a reason
+               * nobody receives would be theatre.
+               */
+              reason="none"
+              effect="The file holds full phone numbers and email addresses for every account in this view — handle it as personal data. The server records each export with your name and the filters used."
+              onExport={(_reason, format) => {
+                setExporting(true)
+                exportUsers(params, format)
+                  .then(({ filename, rows }) =>
+                    toast.success(
+                      rows === null
+                        ? `${filename} downloaded.`
+                        : `${filename} downloaded — ${formatCount(rows)} ${rows === 1 ? 'row' : 'rows'}.`,
+                    ),
+                  )
+                  .catch((error: unknown) =>
+                    toast.error(
+                      isAppError(error)
+                        ? error.message
+                        : 'The export could not be downloaded.',
+                    ),
+                  )
+                  .finally(() => setExporting(false))
+              }}
+            />
+          </>
+        }
+      />
+
+      <DetailTabs
+        value={tab}
+        onValueChange={(value) => {
+          if (isUserTab(value)) setTab(value)
+        }}
+        tabs={USER_TABS.map((value) => ({
+          value,
+          label: USER_TAB_LABELS[value],
+          ...(typeof counts[value] === 'number' ? { count: counts[value] } : {}),
+          /* Only the open tab renders the list, so each tab gets a fresh table. */
+          content: tab === value ? list : null,
+        }))}
+      />
     </div>
   )
 }

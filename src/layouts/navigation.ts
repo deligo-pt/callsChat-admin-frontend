@@ -19,6 +19,7 @@ import {
   Users,
   Wallet,
   Banknote,
+  Percent,
 } from 'lucide-react'
 import type { ComponentType } from 'react'
 
@@ -308,6 +309,18 @@ export const NAV_SECTIONS: readonly NavSection[] = [
         icon: Banknote,
         permission: PERMISSIONS.withdrawalsView,
         matchPrefix: '/withdrawals',
+      },
+      /*
+       * Commission & fees (Commission plan.md D1, PF1): the gift split,
+       * payout rate, withdrawal fees and VIP host rates. Not the same as
+       * Settings → Diamond economy (signup bonus, transfer minimum).
+       */
+      {
+        label: 'Commission & fees',
+        to: ROUTES.commissionFees,
+        icon: Percent,
+        permission: PERMISSIONS.economyView,
+        matchPrefix: '/commission-fees',
       },
       /*
        * ⚠️ **No "Adjust a wallet" entry, and that is a decision rather than an

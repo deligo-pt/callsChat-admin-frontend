@@ -1,4 +1,5 @@
-import { MaskedValue, StatusBadge } from '@/components/display'
+import { MaskedValue, PhoneNumber, StatusBadge } from '@/components/display'
+import { Badge } from '@/components/ui/badge'
 import { formatDate } from '@/lib/datetime'
 import { resolveStatus } from '@/lib/status'
 import { restrictionOf, type UserSummary } from '@/types/identity'
@@ -32,10 +33,22 @@ export function RestrictionCell({ user }: { user: UserSummary }) {
   const remaining = restrictions.length - shown.length
 
   return (
-    <span className="flex flex-wrap items-center gap-1">
+    <span className="flex min-w-0 flex-wrap items-center gap-1">
       {shown.map((restriction) => (
-        <span key={restriction.capability} title={describe(restriction)}>
-          <StatusBadge domain="restriction" value={restriction.capability} />
+        <span
+          key={restriction.capability}
+          title={describe(restriction)}
+          className="max-w-full min-w-0"
+        >
+          {/*
+           * May wrap: "Diamond purchase blocked" is wider than a 360px card's
+           * value column and pushed the page sideways (found in U1).
+           */}
+          <StatusBadge
+            domain="restriction"
+            value={restriction.capability}
+            className="max-w-full whitespace-normal"
+          />
         </span>
       ))}
       {remaining > 0 ? (
@@ -80,24 +93,69 @@ export function IdentityCell({ user }: { user: UserSummary }) {
 }
 
 /**
- * Contact details.
+ * Contact details: the full phone number, then the email (plan.md Part 2,
+ * E2).
  *
- * plan.md §3.9: sensitive values render masked by default. The API returns
- * both `phone` and `phoneMasked`; we display the masked form and never place
- * the raw value in the DOM, so a screen-share or screenshot of a list cannot
- * leak a directory of phone numbers.
- *
- * `canReveal` stays false here deliberately — revealing is a per-record
- * decision that belongs on the detail screen with an audit event behind it
- * (Phase 3B), not a bulk affordance on a list of 100 rows.
+ * Phone numbers are shown in full to everyone who can open Users, with a call
+ * link and copy — that is the point of the list for the teams who phone
+ * users. The email keeps its mask: the decision covered numbers only.
  */
 export function ContactCell({ user }: { user: UserSummary }) {
-  if (user.phoneMasked) {
-    // Masked numbers contain spaces; without this they wrap and unbalance the row.
-    return <span className="tabular whitespace-nowrap">{user.phoneMasked}</span>
+  if (!user.phone && !user.email) {
+    return <span className="text-caption text-foreground-subtle">—</span>
   }
-  if (user.email) {
-    return <MaskedValue value={user.email} kind="email" />
+  return (
+    <span className="flex min-w-0 flex-col gap-0.5">
+      {user.phone ? (
+        <PhoneNumber value={user.phone} verified={user.phoneVerified} />
+      ) : null}
+      {user.email ? (
+        <span className="text-caption text-foreground-muted">
+          <MaskedValue value={user.email} kind="email" />
+        </span>
+      ) : null}
+    </span>
+  )
+}
+
+/** Business phone and email — Business users tab only. */
+export function BusinessContactCell({ user }: { user: UserSummary }) {
+  const phone = user.businessInfo?.businessPhone?.trim()
+  const email = user.businessInfo?.businessEmail?.trim()
+  if (!phone && !email) {
+    return <span className="text-caption text-foreground-subtle">—</span>
   }
-  return <span className="text-caption text-foreground-subtle">—</span>
+  return (
+    <span className="flex min-w-0 flex-col gap-0.5">
+      {phone ? <PhoneNumber value={phone} label="business phone" /> : null}
+      {email ? (
+        <span className="truncate text-caption text-foreground-muted">{email}</span>
+      ) : null}
+    </span>
+  )
+}
+
+/**
+ * Company and `@handle`, on the Business users tab (plan.md Part 2, U1). The
+ * handle is shown with an `@`, as the apps do; search takes it either way.
+ */
+export function BusinessCell({ user }: { user: UserSummary }) {
+  const info = user.businessInfo
+  const company = info?.companyName?.trim()
+  const handle = info?.businessHandle?.trim()
+  if (!company && !handle)
+    return <span className="text-caption text-foreground-subtle">—</span>
+  return (
+    <span className="flex min-w-0 flex-col gap-0.5">
+      <span className="flex items-center gap-1.5">
+        <span className="truncate">{company ?? handle}</span>
+        {info?.isVerified ? (
+          <Badge className="bg-success-soft text-success-foreground">Verified</Badge>
+        ) : null}
+      </span>
+      {company && handle ? (
+        <span className="truncate text-caption text-foreground-muted">@{handle}</span>
+      ) : null}
+    </span>
+  )
 }

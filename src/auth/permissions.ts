@@ -60,7 +60,16 @@ export const PERMISSIONS = {
   liveListen: 'live.listen',
 
   analyticsView: 'analytics.view',
+  /** Withdrawals CSV. User contact export has its own key below. */
   exportData: 'export_data',
+  /**
+   * `GET /admin/users/export` — full phone numbers and emails (plan.md Part 2,
+   * E4). The server requires `USER_EXPORT`, which a Super Admin always has and
+   * may grant to staff. **Super Admin only by role:** the panel can't see a
+   * staff member's grants until `/admin/auth/me` returns them, and showing
+   * every ADMIN a button the server refuses is the lie this file avoids.
+   */
+  usersExport: 'users.export',
 
   notificationsSend: 'notifications.send',
   notificationsBroadcast: 'notifications.broadcast',
@@ -137,6 +146,24 @@ export const PERMISSIONS = {
    */
   releasesView: 'releases.view',
   releasesManage: 'releases.manage',
+
+  /**
+   * Commission & fees — `/admin/economy/*` (plan.md D2, PF0).
+   *
+   * The guide guards reads with `FINANCE_MANAGE` (or SUPER_ADMIN) and every
+   * write with `verifySuperAdmin`. The panel has no `FINANCE_MANAGE` key yet,
+   * so (plan.md O2, unconfirmed):
+   * - `economy.view` (the page and every read): ADMIN and up;
+   * - `economy.manage` (publish a version, save fee rules, set or revert
+   *   overrides): SUPER_ADMIN only, because each changes live money and a
+   *   published version can never be deleted;
+   * - `hosts.revenue_share` (the quick % on Live hosts, PF5): ADMIN and up,
+   *   matching the guide's "Option B (ADMIN)";
+   * - MODERATOR: none.
+   */
+  economyView: 'economy.view',
+  economyManage: 'economy.manage',
+  hostsRevenueShare: 'hosts.revenue_share',
 
   auditLogsView: 'audit_logs.view',
 
@@ -276,6 +303,9 @@ const ADMIN_PERMISSIONS: readonly Permission[] = [
   PERMISSIONS.legalEdit,
   /* View only; `releasesManage` stays Super Admin (plan.md D2). */
   PERMISSIONS.releasesView,
+  /* Commission & fees: read only; `economyManage` stays Super Admin (plan.md D2). */
+  PERMISSIONS.economyView,
+  PERMISSIONS.hostsRevenueShare,
   PERMISSIONS.auditLogsView,
   PERMISSIONS.configurationView,
   /*

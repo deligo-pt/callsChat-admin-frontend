@@ -311,10 +311,18 @@ async function request<TResult>(
  * The bearer token is attached exactly as elsewhere, which is also why a plain
  * `<a href>` will not do: the endpoint requires an Authorization header.
  */
+/** What a download produced, for callers that report on it (users export, U4). */
+export interface DownloadResult {
+  readonly filename: string
+  readonly blob: Blob
+  /** Only the headers the API's CORS policy exposes are readable here. */
+  readonly headers: Headers
+}
+
 export async function downloadFile(
   path: string,
   options: { params?: RequestOptions['params']; fallbackFilename: string },
-): Promise<void> {
+): Promise<DownloadResult> {
   const correlationId = newCorrelationId()
   const headers: Record<string, string> = { 'X-Request-ID': correlationId }
 
@@ -369,6 +377,7 @@ export async function downloadFile(
     // Without this the blob is retained for the lifetime of the document.
     URL.revokeObjectURL(url)
   }
+  return { filename, blob, headers: response.headers }
 }
 
 export const apiClient = {

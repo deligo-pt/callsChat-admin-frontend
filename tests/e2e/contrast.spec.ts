@@ -1884,3 +1884,170 @@ test('the Open Live Mode banner and the Auto-provisioned badge are legible', asy
     await contrastViolations(page, '[data-testid="auto-provisioned-badge"]'),
   ).toEqual([])
 })
+
+/* ------------------------------------------------------------------ *
+ * Commission & fees (plan.md PF6)
+ *
+ * New here: the Current badge (success-soft), the split bar, the fee cards'
+ * No rule / Active / Off badges, the override table's muted "Global" cells,
+ * the revenue tiles' icon badges and the critical publish confirmation.
+ * ------------------------------------------------------------------ */
+
+const COMMISSION_TABS = [
+  { tab: '', ready: 'current-rates' },
+  { tab: '?tab=fees', ready: 'fee-rules' },
+  { tab: '?tab=overrides', ready: 'overrides' },
+  { tab: '?tab=history', ready: 'version-history' },
+] as const
+
+async function commissionPage(page: Page) {
+  await signIn(page, ACCOUNTS.superAdmin)
+  await page.goto('/commission-fees?tab=overrides')
+  await expect(page.getByTestId('overrides')).toBeVisible()
+  await page.evaluate(() => {
+    globalThis.__mockHosts?.seed()
+    globalThis.__mockEconomy?.seedOverrides()
+  })
+}
+
+test('every Commission & fees tab has no contrast violations beyond known token debt', async ({
+  page,
+}) => {
+  await commissionPage(page)
+  for (const { tab, ready } of COMMISSION_TABS) {
+    await page.goto(`/commission-fees${tab}`)
+    await expect(page.getByTestId(ready)).toBeVisible()
+    await expect(page.getByRole('main').getByText('Loading')).toHaveCount(0)
+    await settled(page)
+    expect(
+      (await contrastViolations(page, 'main')).filter(
+        (node) => node.color !== KNOWN_SUBTLE_TOKEN,
+      ),
+      tab || 'rates',
+    ).toEqual([])
+  }
+})
+
+test('every Commission & fees badge and tile is legible on its own fill', async ({
+  page,
+}) => {
+  /* axe misreads tinted fills, so they are measured per element. */
+  await commissionPage(page)
+  for (const { tab, ready } of COMMISSION_TABS) {
+    await page.goto(`/commission-fees${tab}`)
+    await expect(page.getByTestId(ready)).toBeVisible()
+    await settled(page)
+    for (const item of await tintedTextRatios(page)) {
+      expect(
+        item.ratio,
+        `${tab || 'rates'}: ${item.label} at ${item.ratio.toFixed(2)}:1`,
+      ).toBeGreaterThan(4.5)
+    }
+  }
+})
+
+test('the publish drawer and its critical confirmation are legible, errors included', async ({
+  page,
+}) => {
+  /*
+   * The field and reason errors are the shared `FormField` / confirm-dialog
+   * `text-danger` prose, the app-wide debt above (plan.md O16).
+   */
+  await signIn(page, ACCOUNTS.superAdmin)
+  await page.goto('/commission-fees')
+  await page.getByRole('button', { name: 'Publish new version' }).click()
+  const drawer = page.getByRole('dialog', { name: 'New rates (version 3)' })
+  await drawer.getByLabel('Host share').fill('80.555')
+  await drawer.getByRole('button', { name: 'Review and publish' }).click()
+  await expect(drawer.getByText('Use a number with at most 2 decimals.')).toBeVisible()
+  await expect(drawer).toHaveCSS('opacity', '1')
+  await settled(page)
+  expect(
+    (await contrastViolations(page, '[role="dialog"]')).filter(
+      (node) =>
+        node.color !== KNOWN_SUBTLE_TOKEN && node.color !== KNOWN_DANGER_TEXT_TOKEN,
+    ),
+  ).toEqual([])
+
+  await drawer.getByLabel('Host share').fill('65')
+  await drawer.getByRole('button', { name: 'Review and publish' }).click()
+  const confirm = page.getByRole('dialog', { name: 'Publish version 3' })
+  await confirm.getByLabel('Reason').fill('short')
+  await confirm.getByRole('button', { name: 'Publish version 3' }).click()
+  /* Measured once the fade-in ends, or axe blends it with the page behind. */
+  await expect(confirm).toHaveCSS('opacity', '1')
+  await settled(page)
+  const confirmId = await confirm.getAttribute('id')
+  expect(
+    (
+      await contrastViolations(page, confirmId ? `[id="${confirmId}"]` : undefined)
+    ).filter(
+      (node) =>
+        node.color !== KNOWN_SUBTLE_TOKEN && node.color !== KNOWN_DANGER_TEXT_TOKEN,
+    ),
+  ).toEqual([])
+})
+
+/* ------------------------------------------------------------------ *
+ * Users split (plan.md Part 2, U5)
+ * ------------------------------------------------------------------ */
+
+const usersDebt = (node: { color: string }) =>
+  node.color !== KNOWN_SUBTLE_TOKEN && node.color !== KNOWN_DANGER_TEXT_TOKEN
+
+test('the users tabs, full phone numbers and the Unverified chip are legible', async ({
+  page,
+}) => {
+  await signIn(page, ACCOUNTS.superAdmin)
+  /* Unverified phones only, so every row paints the warning chip. */
+  await page.goto('/users?type=business&phoneVerified=false')
+  await expect(page.getByText(/Showing 1–/)).toBeVisible()
+  await expect(page.getByText('Unverified').first()).toBeVisible()
+  await settled(page)
+  expect((await contrastViolations(page, 'main')).filter(usersDebt)).toEqual([])
+
+  await page.goto('/users?type=personal')
+  await expect(page.getByText(/Showing 1–/)).toBeVisible()
+  await settled(page)
+  expect((await contrastViolations(page, 'main')).filter(usersDebt)).toEqual([])
+})
+
+test('a business record, its header phone and Business panel, is legible', async ({
+  page,
+}) => {
+  await signIn(page, ACCOUNTS.superAdmin)
+  await page.goto('/users')
+  await expect(page.getByText(/Showing 1–/)).toBeVisible()
+  const id = await page.evaluate(async () => {
+    /* A verified business, so the panel paints its Verified badge. */
+    const response = await fetch('/api/v1/admin/users?accountType=BUSINESS&limit=100')
+    const rows = (
+      (await response.json()) as {
+        data: { id: string; businessInfo?: { isVerified?: boolean } | null }[]
+      }
+    ).data
+    return (rows.find((row) => row.businessInfo?.isVerified) ?? rows[0])!.id
+  })
+  await page.goto(`/users/${id}`)
+  await expect(
+    page.getByRole('heading', { name: 'Business', exact: true }),
+  ).toBeVisible()
+  await settled(page)
+  expect((await contrastViolations(page, 'main')).filter(usersDebt)).toEqual([])
+})
+
+test('the users export confirmation is legible, since it warns about personal data', async ({
+  page,
+}) => {
+  await signIn(page, ACCOUNTS.superAdmin)
+  await page.goto('/users?type=personal')
+  await expect(page.getByText(/Showing 1–/)).toBeVisible()
+  await page.getByRole('button', { name: 'Export', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Export personal users' })
+  /* Measured once the fade-in ends, or axe blends it with the page behind. */
+  await expect(dialog).toHaveCSS('opacity', '1')
+  await settled(page)
+  expect((await contrastViolations(page, '[role="dialog"]')).filter(usersDebt)).toEqual(
+    [],
+  )
+})

@@ -10,7 +10,7 @@ export { DataList, type DataListProps } from './DataList'
 export { DataTable, type DataTableProps } from './DataTable'
 export { DateRangePicker, type DateRange } from './DateRangePicker'
 export { DATE_RANGE_PRESETS, type DateRangePreset } from './dateRangePresets'
-export { ExportButton, type ExportButtonProps } from './ExportButton'
+export { ExportButton, type ExportButtonProps, type ExportFormat } from './ExportButton'
 export {
   AppliedFilterChips,
   FilterBar,
