@@ -188,6 +188,12 @@ export const PERMISSIONS = {
 
   /** SMS gateway suite — `GET/PATCH /admin/settings/sms`, `POST …/sms/test`. Super Admin only. */
   settingsSms: 'settings.sms',
+
+  /**
+   * Email (SMTP) suite — `GET/PATCH /admin/settings/smtp`, `POST …/smtp/test`.
+   * Super Admin only (root plan.md E1); absent from every other role's list.
+   */
+  settingsSmtp: 'settings.smtp',
 } as const
 
 export type Permission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS]

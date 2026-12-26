@@ -2111,3 +2111,100 @@ test('the clean delete summary is legible, failed files listed', async ({ page }
     (await contrastViolations(page, '[role="dialog"]')).filter(cleanDeleteDebt),
   ).toEqual([])
 })
+
+/* ------------------------------------------------------------------ *
+ * Email (SMTP) settings (root plan.md M4)
+ * ------------------------------------------------------------------ */
+
+const smtpDebt = (node: { color: string }) =>
+  node.color !== KNOWN_SUBTLE_TOKEN && node.color !== KNOWN_DANGER_TEXT_TOKEN
+
+async function smtpPage(page: Page, seed?: 'DATABASE' | 'UNCONFIGURED') {
+  if (seed) {
+    await page.addInitScript((value) => {
+      sessionStorage.setItem('mock.smtp.seed', value)
+    }, seed)
+  }
+  await signIn(page, ACCOUNTS.superAdmin)
+  await page.goto('/settings/email')
+  await expect(page.getByTestId('smtp-badges')).toBeVisible()
+}
+
+test('the email page is legible in every starting state', async ({ page }) => {
+  for (const seed of [undefined, 'DATABASE', 'UNCONFIGURED'] as const) {
+    await smtpPage(page, seed)
+    await settled(page)
+    expect((await contrastViolations(page, 'main')).filter(smtpDebt)).toEqual([])
+    await page.evaluate(() => {
+      localStorage.removeItem('callschat.mock.smtp')
+      sessionStorage.removeItem('mock.smtp.seed')
+    })
+  }
+})
+
+test('the test email results and the blocked reason are legible', async ({ page }) => {
+  await smtpPage(page)
+  const send = page.getByRole('button', { name: 'Send test email' })
+
+  await send.click()
+  await expect(page.getByTestId('smtp-test-delivered')).toBeVisible()
+  await settled(page)
+  expect((await contrastViolations(page, 'main')).filter(smtpDebt)).toEqual([])
+
+  await page.locator('#toEmail').fill('qa@fail.example.com')
+  await send.click()
+  await expect(page.getByTestId('smtp-test-failed')).toBeVisible()
+  await expect(page.getByTestId('smtp-diagnostics')).toContainText('Not delivered')
+  await settled(page)
+  expect((await contrastViolations(page, 'main')).filter(smtpDebt)).toEqual([])
+
+  await page.getByLabel('Sender name').fill('Unsaved')
+  await send.click()
+  await expect(page.getByTestId('smtp-test-blocked')).toBeVisible()
+  await settled(page)
+  expect((await contrastViolations(page, 'main')).filter(smtpDebt)).toEqual([])
+})
+
+test('the email confirmation dialogs are legible', async ({ page }) => {
+  await smtpPage(page, 'DATABASE')
+  await page.getByRole('button', { name: 'Remove saved password' }).click()
+  let dialog = page.getByRole('dialog', { name: 'Remove the saved password?' })
+  await expect(dialog).toHaveCSS('opacity', '1')
+  await settled(page)
+  expect((await contrastViolations(page, '[role="dialog"]')).filter(smtpDebt)).toEqual(
+    [],
+  )
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+
+  await page.getByRole('switch', { name: 'Send emails' }).click()
+  await page.getByRole('button', { name: 'Save changes' }).click()
+  dialog = page.getByRole('dialog', { name: 'Turn email off?' })
+  await expect(dialog).toHaveCSS('opacity', '1')
+  await settled(page)
+  expect((await contrastViolations(page, '[role="dialog"]')).filter(smtpDebt)).toEqual(
+    [],
+  )
+})
+
+test('the email page has no axe violations beyond contrast debt', async ({ page }) => {
+  await smtpPage(page, 'DATABASE')
+  await settled(page)
+  await page.addScriptTag({ content: axe.source })
+  const ids = await page.evaluate(async () => {
+    const results = await (
+      window as unknown as {
+        axe: {
+          run: (
+            ctx: Element,
+            opts: unknown,
+          ) => Promise<{ violations: Array<{ id: string; nodes: unknown[] }> }>
+        }
+      }
+    ).axe.run(document.querySelector('main')!, {
+      runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] },
+      rules: { 'color-contrast': { enabled: false } },
+    })
+    return results.violations.map((v) => `${v.id} (${v.nodes.length})`)
+  })
+  expect(ids).toEqual([])
+})

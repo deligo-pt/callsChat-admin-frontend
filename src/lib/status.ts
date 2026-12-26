@@ -35,6 +35,9 @@ export type StatusDomain =
   | 'backup'
   | 'smsProvider'
   | 'smsTest'
+  | 'smtpSource'
+  | 'smtpTest'
+  | 'smtpDelivery'
   | 'maintenance'
   | 'staff'
   | 'staffRole'
@@ -161,6 +164,19 @@ const SMS_PROVIDER: DomainMap = {
 const SMS_TEST: DomainMap = {
   SUCCESS: { label: 'Delivered', tone: 'success' },
   FAILED: { label: 'Not delivered', tone: 'danger' },
+}
+
+/** Email (SMTP) settings — root plan.md M1. Where the live settings come from. */
+const SMTP_SOURCE: DomainMap = {
+  DATABASE: { label: 'Saved in the panel', tone: 'success' },
+  ENV_FALLBACK: { label: 'Using server .env', tone: 'info' },
+  UNCONFIGURED: { label: 'Not configured', tone: 'danger' },
+}
+
+/** Derived from `isEnabled` — the API has no such enum. */
+const SMTP_DELIVERY: DomainMap = {
+  ON: { label: 'Email on', tone: 'success' },
+  OFF: { label: 'Email off', tone: 'warning' },
 }
 
 /**
@@ -387,6 +403,9 @@ const DOMAINS: Readonly<Record<StatusDomain, DomainMap>> = {
   backup: BACKUP,
   smsProvider: SMS_PROVIDER,
   smsTest: SMS_TEST,
+  smtpSource: SMTP_SOURCE,
+  smtpTest: SMS_TEST,
+  smtpDelivery: SMTP_DELIVERY,
   maintenance: MAINTENANCE,
   staff: STAFF,
   staffRole: STAFF_ROLE,

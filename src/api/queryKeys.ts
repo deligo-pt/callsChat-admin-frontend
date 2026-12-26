@@ -225,6 +225,7 @@ export const queryKeys = {
     backups: (params?: ListParams) =>
       ['configuration', 'backups', params ?? {}] as const,
     sms: ['configuration', 'sms'] as const,
+    smtp: ['configuration', 'smtp'] as const,
     publicConfig: ['configuration', 'public'] as const,
     /**
      * Bootstrap is keyed on the **composite pair** `(platform, appType)`,

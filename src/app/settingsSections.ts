@@ -162,6 +162,18 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     shipped: true,
     wide: true,
   },
+  /*
+   * Root plan.md M0: added hidden; flipped in M2 when the page could save.
+   */
+  {
+    value: 'email',
+    label: 'Email (SMTP)',
+    to: ROUTES.settingsEmail,
+    description:
+      'The mail server that sends recovery codes and admin verification emails.',
+    permission: PERMISSIONS.settingsSmtp,
+    shipped: true,
+  },
   {
     value: 'sms',
     label: 'SMS gateway',

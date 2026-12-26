@@ -13,6 +13,7 @@ import { liveRoomHandlers } from './liveRooms'
 import { resourceHandlers } from './resources'
 import { searchHandlers } from './search'
 import { settingsHandlers } from './settings'
+import { smtpHandlers } from './smtp'
 import { staffHandlers } from './staff'
 import { verificationHandlers } from './verifications'
 import { walletHandlers } from './wallet'
@@ -24,6 +25,8 @@ export const handlers = [
   ...bootstrapHandlers,
   ...searchHandlers,
   ...settingsHandlers,
+  /* Email (SMTP) settings — root plan.md M0. */
+  ...smtpHandlers,
   /*
    * Before `resourceHandlers`, which carries a catch-all for the unbuilt
    * modules — a later generic handler would otherwise swallow `/admin/staff`.
