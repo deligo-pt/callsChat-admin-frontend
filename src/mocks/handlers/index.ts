@@ -3,6 +3,7 @@ import { appReleaseHandlers } from './appReleases'
 import { authHandlers } from './auth'
 import { bootstrapHandlers } from './bootstrap'
 import { catalogHandlers } from './catalog'
+import { cleanDeleteHandlers } from './cleanDelete'
 import { commissionHandlers } from './commission'
 import { feedbackHandlers } from './feedback'
 import { hostHandlers } from './hosts'
@@ -28,6 +29,8 @@ export const handlers = [
    * modules — a later generic handler would otherwise swallow `/admin/staff`.
    */
   ...staffHandlers,
+  /* Clean delete (root plan.md D0) — before the generic `/admin/users/:id` routes. */
+  ...cleanDeleteHandlers,
   ...feedbackHandlers,
   ...verificationHandlers,
   ...walletHandlers,

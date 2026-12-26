@@ -2051,3 +2051,63 @@ test('the users export confirmation is legible, since it warns about personal da
     [],
   )
 })
+
+/* ------------------------------------------------------------------ *
+ * Clean delete (root plan.md D4)
+ * ------------------------------------------------------------------ */
+
+const cleanDeleteDebt = (node: { color: string }) =>
+  node.color !== KNOWN_SUBTLE_TOKEN && node.color !== KNOWN_DANGER_TEXT_TOKEN
+
+test('the Danger zone is legible, blocked and with warnings', async ({ page }) => {
+  await signIn(page, ACCOUNTS.superAdmin)
+  /* Blocked, with both warnings: every tone the tab can paint. */
+  await page.goto('/users/usr_000005?tab=danger')
+  await expect(page.getByText('Has permanent admin audit history')).toBeVisible()
+  await settled(page)
+  expect((await contrastViolations(page, 'main')).filter(cleanDeleteDebt)).toEqual([])
+
+  await page.goto('/users/usr_000010?tab=danger')
+  await expect(
+    page.getByRole('button', { name: 'Delete account permanently' }),
+  ).toBeVisible()
+  await settled(page)
+  expect((await contrastViolations(page, 'main')).filter(cleanDeleteDebt)).toEqual([])
+})
+
+test('the delete dialog is legible, errors and money box showing', async ({ page }) => {
+  /*
+   * `FormField`'s red error text is the app-wide `text-danger` debt (O16),
+   * filtered as everywhere else.
+   */
+  await signIn(page, ACCOUNTS.superAdmin)
+  await page.goto('/users/usr_000010?tab=danger')
+  await page.getByRole('button', { name: 'Delete account permanently' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Permanently delete this account' })
+  await dialog.getByRole('button', { name: 'Permanently delete' }).click()
+  await expect(dialog.getByText('Write at least 5 characters.')).toBeVisible()
+  await expect(dialog).toHaveCSS('opacity', '1')
+  await settled(page)
+  expect(
+    (await contrastViolations(page, '[role="dialog"]')).filter(cleanDeleteDebt),
+  ).toEqual([])
+})
+
+test('the clean delete summary is legible, failed files listed', async ({ page }) => {
+  await signIn(page, ACCOUNTS.superAdmin)
+  await page.goto('/users/usr_000007?tab=danger')
+  await page.getByRole('button', { name: 'Delete account permanently' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Permanently delete this account' })
+  await dialog.getByLabel('Reason').fill('QA cleanup of a test account')
+  const box = dialog.getByLabel(/I understand this account still has diamonds/)
+  if (await box.count()) await box.check()
+  await dialog.getByLabel('Type the user ID to confirm').fill('usr_000007')
+  await dialog.getByRole('button', { name: 'Permanently delete' }).click()
+  const summary = page.getByRole('dialog', { name: 'Account deleted' })
+  await expect(summary.getByText('Copy failed file keys')).toBeVisible()
+  await expect(summary).toHaveCSS('opacity', '1')
+  await settled(page)
+  expect(
+    (await contrastViolations(page, '[role="dialog"]')).filter(cleanDeleteDebt),
+  ).toEqual([])
+})

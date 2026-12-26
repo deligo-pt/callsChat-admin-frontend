@@ -70,6 +70,12 @@ export const PERMISSIONS = {
    * every ADMIN a button the server refuses is the lie this file avoids.
    */
   usersExport: 'users.export',
+  /**
+   * Permanent account wipe (root plan.md, clean delete E2). The server guard is
+   * `verifySuperAdmin`, so **Super Admin only** — it is absent from every
+   * other role's list. Also hidden on your own account and on Super Admins.
+   */
+  usersCleanDelete: 'users.clean_delete',
 
   notificationsSend: 'notifications.send',
   notificationsBroadcast: 'notifications.broadcast',

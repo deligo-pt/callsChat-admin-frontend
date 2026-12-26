@@ -31,6 +31,7 @@ export const queryKeys = {
     sessions: (id: string) => ['users', 'sessions', id] as const,
     reports: (id: string) => ['users', 'reports', id] as const,
     restrictions: (id: string) => ['users', 'restrictions', id] as const,
+    cleanDeletePreview: (id: string) => ['users', 'cleanDeletePreview', id] as const,
   },
 
   socialClubs: {

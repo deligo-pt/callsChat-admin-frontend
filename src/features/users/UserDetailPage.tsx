@@ -25,6 +25,8 @@ import type { UserDetail } from '@/types/identity'
 import { fetchUser } from './api'
 import { HostBadge } from './HostBadge'
 import { HostLiveLinks } from './HostLiveLinks'
+import { DangerZonePanel } from './detail/DangerZonePanel'
+import { canSeeDangerZone } from './detail/dangerZone'
 import { EditEmailAction, EditProfileAction } from './detail/EditActions'
 import { RoleAction } from './detail/RoleAction'
 import { StatusActions } from './detail/StatusActions'
@@ -140,6 +142,7 @@ function Header({ user }: { user: UserDetail }) {
  */
 export function UserDetailPage() {
   const { userId = '' } = useParams<{ userId: string }>()
+  const { admin, can } = useAuth()
   /*
    * The open tab lives in the URL (`?tab=finance`), so a link can open one —
    * the wallet entry's "back" returns to Finance this way (plan.md T4).
@@ -255,6 +258,16 @@ export function UserDetailPage() {
     },
     { value: 'finance', label: 'Finance', content: <FinancePanel user={user} /> },
     { value: 'audit', label: 'Audit history', content: <AuditPanel user={user} /> },
+    /* Super Admin only, never on yourself or another Super Admin (root plan.md E2). */
+    ...(canSeeDangerZone(user, admin, can(PERMISSIONS.usersCleanDelete))
+      ? [
+          {
+            value: 'danger',
+            label: 'Danger zone',
+            content: <DangerZonePanel user={user} />,
+          },
+        ]
+      : []),
   ]
 
   return (
