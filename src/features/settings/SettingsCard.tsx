@@ -36,6 +36,13 @@ export interface SettingsCardProps {
   updatedAt?: string | null
   updatedBy?: string | null
 
+  /**
+   * Leave out the "Updated …" line — for a second read-only card on the same
+   * record, where the first card already says it. A read-only card with
+   * nothing else for its footer then drops the footer too.
+   */
+  hideUpdated?: boolean
+
   /** Rendered left of the save cluster — e.g. an extra secondary action. */
   footerExtra?: ReactNode
   className?: string
@@ -57,6 +64,7 @@ export function SettingsCard({
   updatedAt,
   updatedBy,
   footerExtra,
+  hideUpdated = false,
   className,
   tone = 'default',
 }: SettingsCardProps) {
@@ -64,7 +72,8 @@ export function SettingsCard({
   const isReadOnly = !onSubmit
   const actorName = useActorName()(updatedBy)
 
-  const updatedMeta = (
+  const showFooter = !(hideUpdated && isReadOnly && !footerExtra && !successMessage)
+  const updatedMeta = hideUpdated ? null : (
     <p className="min-w-0 text-caption text-foreground-muted">
       {updatedAt ? (
         <>
@@ -99,38 +108,40 @@ export function SettingsCard({
         {children}
       </CardContent>
 
-      <CardFooter
-        className={cn(
-          'flex flex-col items-stretch gap-3 border-t border-border pt-4',
-          'sm:flex-row sm:items-center sm:justify-between',
-        )}
-      >
-        <div className="min-w-0">
-          {successMessage ? (
-            <span className="block text-caption text-success-foreground">
-              {successMessage}
-            </span>
-          ) : (
-            <div className="@2xl:hidden">{updatedMeta}</div>
+      {showFooter ? (
+        <CardFooter
+          className={cn(
+            'flex flex-col items-stretch gap-3 border-t border-border pt-4',
+            'sm:flex-row sm:items-center sm:justify-between',
           )}
-        </div>
-
-        {isReadOnly ? (
-          footerExtra
-        ) : (
-          <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
-            {footerExtra}
-            {isDirty && onDiscard ? (
-              <Button type="button" variant="ghost" onClick={onDiscard}>
-                Discard
-              </Button>
-            ) : null}
-            <Button type="submit" loading={isSaving} disabled={!isDirty || !canSave}>
-              {saveLabel}
-            </Button>
+        >
+          <div className="min-w-0">
+            {successMessage ? (
+              <span className="block text-caption text-success-foreground">
+                {successMessage}
+              </span>
+            ) : (
+              <div className="@2xl:hidden">{updatedMeta}</div>
+            )}
           </div>
-        )}
-      </CardFooter>
+
+          {isReadOnly ? (
+            footerExtra
+          ) : (
+            <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+              {footerExtra}
+              {isDirty && onDiscard ? (
+                <Button type="button" variant="ghost" onClick={onDiscard}>
+                  Discard
+                </Button>
+              ) : null}
+              <Button type="submit" loading={isSaving} disabled={!isDirty || !canSave}>
+                {saveLabel}
+              </Button>
+            </div>
+          )}
+        </CardFooter>
+      ) : null}
     </div>
   )
 
@@ -144,7 +155,9 @@ export function SettingsCard({
           {description ? (
             <p className="text-body text-foreground-muted">{description}</p>
           ) : null}
-          <div className="hidden pt-2 @2xl:block">{updatedMeta}</div>
+          {updatedMeta ? (
+            <div className="hidden pt-2 @2xl:block">{updatedMeta}</div>
+          ) : null}
         </div>
 
         {isReadOnly ? (

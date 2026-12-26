@@ -3,6 +3,7 @@ import { appReleaseHandlers } from './appReleases'
 import { authHandlers } from './auth'
 import { bootstrapHandlers } from './bootstrap'
 import { catalogHandlers } from './catalog'
+import { cleanDeleteHandlers } from './cleanDelete'
 import { commissionHandlers } from './commission'
 import { feedbackHandlers } from './feedback'
 import { hostHandlers } from './hosts'
@@ -12,6 +13,7 @@ import { liveRoomHandlers } from './liveRooms'
 import { resourceHandlers } from './resources'
 import { searchHandlers } from './search'
 import { settingsHandlers } from './settings'
+import { smtpHandlers } from './smtp'
 import { staffHandlers } from './staff'
 import { verificationHandlers } from './verifications'
 import { walletHandlers } from './wallet'
@@ -23,11 +25,15 @@ export const handlers = [
   ...bootstrapHandlers,
   ...searchHandlers,
   ...settingsHandlers,
+  /* Email (SMTP) settings — root plan.md M0. */
+  ...smtpHandlers,
   /*
    * Before `resourceHandlers`, which carries a catch-all for the unbuilt
    * modules — a later generic handler would otherwise swallow `/admin/staff`.
    */
   ...staffHandlers,
+  /* Clean delete (root plan.md D0) — before the generic `/admin/users/:id` routes. */
+  ...cleanDeleteHandlers,
   ...feedbackHandlers,
   ...verificationHandlers,
   ...walletHandlers,

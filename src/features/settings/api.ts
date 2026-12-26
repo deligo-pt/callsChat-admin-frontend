@@ -23,6 +23,15 @@ import {
   type SmsSettings,
   type SystemSettings,
 } from '@/types/settings'
+import {
+  smtpMutationResponseSchema,
+  smtpSettingsResponseSchema,
+  smtpTestResponseSchema,
+  type SmtpSettings,
+  type SmtpTestResult,
+  type TestSmtpPayload,
+  type UpdateSmtpPayload,
+} from '@/types/smtp'
 import type { z } from 'zod'
 
 /**
@@ -361,6 +370,66 @@ export async function sendTestSms(
     { body, schema: smsTestResponseSchema, resource: 'sms-test' },
   )
   return response.data
+}
+
+/* ------------------------------------------------------------------ *
+ * Email (SMTP) — SUPER_ADMIN (root plan.md M0)
+ * ------------------------------------------------------------------ */
+
+/** `GET /admin/settings/smtp`. The password arrives masked and stays masked. */
+export async function fetchSmtpSettings(signal?: AbortSignal): Promise<SmtpSettings> {
+  const response = await apiClient.get<z.infer<typeof smtpSettingsResponseSchema>>(
+    '/admin/settings/smtp',
+    {
+      schema: smtpSettingsResponseSchema,
+      resource: 'smtp-settings',
+      ...(signal ? { signal } : {}),
+    },
+  )
+  return response.data
+}
+
+/**
+ * `PATCH /admin/settings/smtp` — a partial update.
+ *
+ * The caller sends only changed fields, and `pass` only when a new one was
+ * typed (`null` clears it). The masked value is never echoed back, even though
+ * the server would accept it (plan.md E3, E4).
+ */
+export async function updateSmtpSettings(payload: UpdateSmtpPayload): Promise<{
+  settings: SmtpSettings
+  message: string | undefined
+}> {
+  const response = await apiClient.patch<z.infer<typeof smtpMutationResponseSchema>>(
+    '/admin/settings/smtp',
+    {
+      body: payload,
+      schema: smtpMutationResponseSchema,
+      resource: 'smtp-settings-update',
+    },
+  )
+  return { settings: response.data, message: response.message }
+}
+
+/**
+ * `POST /admin/settings/smtp/test` — sends a **real email** with the saved
+ * settings. A failed handshake or delivery comes back as a 400 whose message
+ * is the server's reason; the caller refetches the settings either way so the
+ * diagnostics box shows the server's own record (plan.md E9).
+ */
+export async function sendTestEmail(payload: TestSmtpPayload): Promise<{
+  result: SmtpTestResult
+  message: string | undefined
+}> {
+  const body: Record<string, string> = { toEmail: payload.toEmail.trim() }
+  const note = payload.message?.trim()
+  if (note) body['message'] = note
+
+  const response = await apiClient.post<z.infer<typeof smtpTestResponseSchema>>(
+    '/admin/settings/smtp/test',
+    { body, schema: smtpTestResponseSchema, resource: 'smtp-test' },
+  )
+  return { result: response.data, message: response.message }
 }
 
 /* ------------------------------------------------------------------ *

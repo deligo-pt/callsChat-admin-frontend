@@ -2051,3 +2051,160 @@ test('the users export confirmation is legible, since it warns about personal da
     [],
   )
 })
+
+/* ------------------------------------------------------------------ *
+ * Clean delete (root plan.md D4)
+ * ------------------------------------------------------------------ */
+
+const cleanDeleteDebt = (node: { color: string }) =>
+  node.color !== KNOWN_SUBTLE_TOKEN && node.color !== KNOWN_DANGER_TEXT_TOKEN
+
+test('the Danger zone is legible, blocked and with warnings', async ({ page }) => {
+  await signIn(page, ACCOUNTS.superAdmin)
+  /* Blocked, with both warnings: every tone the tab can paint. */
+  await page.goto('/users/usr_000005?tab=danger')
+  await expect(page.getByText('Has permanent admin audit history')).toBeVisible()
+  await settled(page)
+  expect((await contrastViolations(page, 'main')).filter(cleanDeleteDebt)).toEqual([])
+
+  await page.goto('/users/usr_000010?tab=danger')
+  await expect(
+    page.getByRole('button', { name: 'Delete account permanently' }),
+  ).toBeVisible()
+  await settled(page)
+  expect((await contrastViolations(page, 'main')).filter(cleanDeleteDebt)).toEqual([])
+})
+
+test('the delete dialog is legible, errors and money box showing', async ({ page }) => {
+  /*
+   * `FormField`'s red error text is the app-wide `text-danger` debt (O16),
+   * filtered as everywhere else.
+   */
+  await signIn(page, ACCOUNTS.superAdmin)
+  await page.goto('/users/usr_000010?tab=danger')
+  await page.getByRole('button', { name: 'Delete account permanently' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Permanently delete this account' })
+  await dialog.getByRole('button', { name: 'Permanently delete' }).click()
+  await expect(dialog.getByText('Write at least 5 characters.')).toBeVisible()
+  await expect(dialog).toHaveCSS('opacity', '1')
+  await settled(page)
+  expect(
+    (await contrastViolations(page, '[role="dialog"]')).filter(cleanDeleteDebt),
+  ).toEqual([])
+})
+
+test('the clean delete summary is legible, failed files listed', async ({ page }) => {
+  await signIn(page, ACCOUNTS.superAdmin)
+  await page.goto('/users/usr_000007?tab=danger')
+  await page.getByRole('button', { name: 'Delete account permanently' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Permanently delete this account' })
+  await dialog.getByLabel('Reason').fill('QA cleanup of a test account')
+  const box = dialog.getByLabel(/I understand this account still has diamonds/)
+  if (await box.count()) await box.check()
+  await dialog.getByLabel('Type the user ID to confirm').fill('usr_000007')
+  await dialog.getByRole('button', { name: 'Permanently delete' }).click()
+  const summary = page.getByRole('dialog', { name: 'Account deleted' })
+  await expect(summary.getByText('Copy failed file keys')).toBeVisible()
+  await expect(summary).toHaveCSS('opacity', '1')
+  await settled(page)
+  expect(
+    (await contrastViolations(page, '[role="dialog"]')).filter(cleanDeleteDebt),
+  ).toEqual([])
+})
+
+/* ------------------------------------------------------------------ *
+ * Email (SMTP) settings (root plan.md M4)
+ * ------------------------------------------------------------------ */
+
+const smtpDebt = (node: { color: string }) =>
+  node.color !== KNOWN_SUBTLE_TOKEN && node.color !== KNOWN_DANGER_TEXT_TOKEN
+
+async function smtpPage(page: Page, seed?: 'DATABASE' | 'UNCONFIGURED') {
+  if (seed) {
+    await page.addInitScript((value) => {
+      sessionStorage.setItem('mock.smtp.seed', value)
+    }, seed)
+  }
+  await signIn(page, ACCOUNTS.superAdmin)
+  await page.goto('/settings/email')
+  await expect(page.getByTestId('smtp-badges')).toBeVisible()
+}
+
+test('the email page is legible in every starting state', async ({ page }) => {
+  for (const seed of [undefined, 'DATABASE', 'UNCONFIGURED'] as const) {
+    await smtpPage(page, seed)
+    await settled(page)
+    expect((await contrastViolations(page, 'main')).filter(smtpDebt)).toEqual([])
+    await page.evaluate(() => {
+      localStorage.removeItem('callschat.mock.smtp')
+      sessionStorage.removeItem('mock.smtp.seed')
+    })
+  }
+})
+
+test('the test email results and the blocked reason are legible', async ({ page }) => {
+  await smtpPage(page)
+  const send = page.getByRole('button', { name: 'Send test email' })
+
+  await send.click()
+  await expect(page.getByTestId('smtp-test-delivered')).toBeVisible()
+  await settled(page)
+  expect((await contrastViolations(page, 'main')).filter(smtpDebt)).toEqual([])
+
+  await page.locator('#toEmail').fill('qa@fail.example.com')
+  await send.click()
+  await expect(page.getByTestId('smtp-test-failed')).toBeVisible()
+  await expect(page.getByTestId('smtp-diagnostics')).toContainText('Not delivered')
+  await settled(page)
+  expect((await contrastViolations(page, 'main')).filter(smtpDebt)).toEqual([])
+
+  await page.getByLabel('Sender name').fill('Unsaved')
+  await send.click()
+  await expect(page.getByTestId('smtp-test-blocked')).toBeVisible()
+  await settled(page)
+  expect((await contrastViolations(page, 'main')).filter(smtpDebt)).toEqual([])
+})
+
+test('the email confirmation dialogs are legible', async ({ page }) => {
+  await smtpPage(page, 'DATABASE')
+  await page.getByRole('button', { name: 'Remove saved password' }).click()
+  let dialog = page.getByRole('dialog', { name: 'Remove the saved password?' })
+  await expect(dialog).toHaveCSS('opacity', '1')
+  await settled(page)
+  expect((await contrastViolations(page, '[role="dialog"]')).filter(smtpDebt)).toEqual(
+    [],
+  )
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+
+  await page.getByRole('switch', { name: 'Send emails' }).click()
+  await page.getByRole('button', { name: 'Save changes' }).click()
+  dialog = page.getByRole('dialog', { name: 'Turn email off?' })
+  await expect(dialog).toHaveCSS('opacity', '1')
+  await settled(page)
+  expect((await contrastViolations(page, '[role="dialog"]')).filter(smtpDebt)).toEqual(
+    [],
+  )
+})
+
+test('the email page has no axe violations beyond contrast debt', async ({ page }) => {
+  await smtpPage(page, 'DATABASE')
+  await settled(page)
+  await page.addScriptTag({ content: axe.source })
+  const ids = await page.evaluate(async () => {
+    const results = await (
+      window as unknown as {
+        axe: {
+          run: (
+            ctx: Element,
+            opts: unknown,
+          ) => Promise<{ violations: Array<{ id: string; nodes: unknown[] }> }>
+        }
+      }
+    ).axe.run(document.querySelector('main')!, {
+      runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] },
+      rules: { 'color-contrast': { enabled: false } },
+    })
+    return results.violations.map((v) => `${v.id} (${v.nodes.length})`)
+  })
+  expect(ids).toEqual([])
+})

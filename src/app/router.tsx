@@ -90,6 +90,11 @@ const BootstrapTab = lazy(() =>
     default: m.BootstrapTab,
   })),
 )
+const EmailTab = lazy(() =>
+  import('@/features/settings/email/EmailTab').then((m) => ({
+    default: m.EmailTab,
+  })),
+)
 const DatabaseTab = lazy(() =>
   import('@/features/settings/database/DatabaseTab').then((m) => ({
     default: m.DatabaseTab,
@@ -350,6 +355,18 @@ const moduleRoutes: RouteObject[] = [
             resource="database backups"
           >
             {suspended(<DatabaseTab />)}
+          </RequirePermission>
+        ),
+      },
+      /* Email (SMTP) — Super Admin only, guarded like Database (root plan.md M1). */
+      {
+        path: 'email',
+        element: (
+          <RequirePermission
+            permission={PERMISSIONS.settingsSmtp}
+            resource="email settings"
+          >
+            {suspended(<EmailTab />)}
           </RequirePermission>
         ),
       },

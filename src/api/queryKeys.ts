@@ -31,6 +31,7 @@ export const queryKeys = {
     sessions: (id: string) => ['users', 'sessions', id] as const,
     reports: (id: string) => ['users', 'reports', id] as const,
     restrictions: (id: string) => ['users', 'restrictions', id] as const,
+    cleanDeletePreview: (id: string) => ['users', 'cleanDeletePreview', id] as const,
   },
 
   socialClubs: {
@@ -224,6 +225,7 @@ export const queryKeys = {
     backups: (params?: ListParams) =>
       ['configuration', 'backups', params ?? {}] as const,
     sms: ['configuration', 'sms'] as const,
+    smtp: ['configuration', 'smtp'] as const,
     publicConfig: ['configuration', 'public'] as const,
     /**
      * Bootstrap is keyed on the **composite pair** `(platform, appType)`,

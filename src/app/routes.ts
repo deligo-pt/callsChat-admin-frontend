@@ -298,6 +298,8 @@ export const ROUTES = {
    */
   settingsBootstrap: '/settings/bootstrap',
   settingsDatabase: '/settings/database',
+  /** Email (SMTP) settings — root plan.md M1. */
+  settingsEmail: '/settings/email',
   settingsSms: '/settings/sms',
 
   configuration: '/configuration',

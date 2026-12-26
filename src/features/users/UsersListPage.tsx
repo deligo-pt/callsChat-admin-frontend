@@ -1,6 +1,6 @@
 import { Info, Search } from 'lucide-react'
-import { useState } from 'react'
-import { useNavigate } from 'react-router'
+import { useEffect, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router'
 
 import { isAppError } from '@/api/errors'
 import { ROUTES } from '@/app/routes'
@@ -29,10 +29,12 @@ import { toast } from 'sonner'
 import { formatDate } from '@/lib/datetime'
 import { formatCount } from '@/lib/format'
 import { resolveStatus } from '@/lib/status'
+import { cleanDeleteResultSchema, type CleanDeleteResult } from '@/types/cleanDelete'
 import { accountStatusSchema, userRoleSchema, type UserSummary } from '@/types/identity'
 
 import { exportUsers } from './api'
 import { CreateUserAction } from './CreateUserAction'
+import { CleanDeleteSummary } from './detail/CleanDeleteSummary'
 import {
   isUserTab,
   UNSUPPORTED_FILTERS,
@@ -130,8 +132,32 @@ const TAB_NOUN: Readonly<Record<UserTab, string>> = {
  * `lg` and cards below it from one column definition, and `FilterBar` moves
  * the controls into a bottom sheet on mobile.
  */
+/** A clean delete's result, handed over by the record page as it left (D3). */
+function readCleanDeleteResult(state: unknown): CleanDeleteResult | null {
+  if (!state || typeof state !== 'object' || !('cleanDeleteResult' in state))
+    return null
+  const parsed = cleanDeleteResultSchema.safeParse(state.cleanDeleteResult)
+  return parsed.success ? parsed.data : null
+}
+
 export function UsersListPage() {
   const navigate = useNavigate()
+  const location = useLocation()
+  const [cleanDeleted, setCleanDeleted] = useState(() =>
+    readCleanDeleteResult(location.state),
+  )
+  /*
+   * Read once, then dropped from history, so a reload or Back doesn't show
+   * the summary again.
+   */
+  useEffect(() => {
+    if (readCleanDeleteResult(location.state)) {
+      void navigate(`${location.pathname}${location.search}`, {
+        replace: true,
+        state: null,
+      })
+    }
+  }, [location.state, location.pathname, location.search, navigate])
   const { can, ready } = useAuth()
   const [exporting, setExporting] = useState(false)
   const canFilterHosts = can(PERMISSIONS.hostApplicationsView)
@@ -519,6 +545,12 @@ export function UsersListPage() {
           content: tab === value ? list : null,
         }))}
       />
+      {cleanDeleted ? (
+        <CleanDeleteSummary
+          result={cleanDeleted}
+          onClose={() => setCleanDeleted(null)}
+        />
+      ) : null}
     </div>
   )
 }
